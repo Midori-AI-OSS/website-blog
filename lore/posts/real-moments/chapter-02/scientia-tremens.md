@@ -1,13 +1,13 @@
 ---
-title: "Luz Blessee, Vexia's bleed"
+title: "Scientia Tremens, Vexia's bleed"
 summary: "Two days later, Riley, Echo, Luna, Leo, and Weave. arrive at Stillglass."
 tags: [lore, "real-moments", "riley"]
-cover_image: /lore/real-moments/luz-blessee-stillglass/00-stillglass-cover.png
+cover_image: /lore/real-moments/scientia-tremens/00-stillglass-cover.png
 author: Luna Midori
 date: 2026-09-19
 game: real-moments
 story_order: 2
-episode_label: "Luz Blessee"
+episode_label: "Scientia Tremens"
 ---
 
 > **Disclaimer:** This file is fictional roleplay writing created for a
@@ -430,7 +430,7 @@ Like, a lot of wood.
 
 Old floorboards. Dark shelves. Trim around the windows that looked older than everybody in the room put together. Then the rest of the place started filling in around it: clothing racks mixed in with shelves of stones and little carved things, glass cases with handwritten cards tucked beside what was inside, jewelry farther back, and another part of the building dropping away where Riley had expected a wall to be.
 
-{{image: /lore/real-moments/luz-blessee-stillglass/arrival/01-aurelia-watches-riley.png}}
+{{image: /lore/real-moments/scientia-tremens/arrival/01-aurelia-watches-riley.png}}
 
 It did not feel like a lab.
 
@@ -498,7 +498,7 @@ Echo, still a few feet behind Riley, said, "The website also says that."
 
 Tessa smiled. "It does. People still ask."
 
-{{image: /lore/real-moments/luz-blessee-stillglass/arrival/03-tessa-greets-group.png}}
+{{image: /lore/real-moments/scientia-tremens/arrival/03-tessa-greets-group.png}}
 
 "Oh."
 
@@ -572,7 +572,7 @@ Echo took another picture.
 
 "Fair."
 
-{{image: /lore/real-moments/luz-blessee-stillglass/weave/02-echo-weave-photo-diptych.png}}
+{{image: /lore/real-moments/scientia-tremens/weave/02-echo-weave-photo-diptych.png}}
 
 They moved on without buying anything yet. Riley was not even sure whether Echo wanted to buy it or just remember it existed. That was Echo's problem for later.
 
@@ -816,7 +816,7 @@ He closed it, locked it, and set it inside a cabinet in the room.
 
 She put her bag back down beside the chair.
 
-{{image: /lore/real-moments/luz-blessee-stillglass/resting-room/04-rowan-lockbox.png}}
+{{image: /lore/real-moments/scientia-tremens/resting-room/04-rowan-lockbox.png}}
 
 The room settled after that.
 
@@ -1230,7 +1230,7 @@ Drops. Little strings of it. Thin flat pieces floating in there and not falling 
 
 {{image: /lore/real-moments/crystals/out/vexia-crystalli.png}}
 
-{{image: /lore/real-moments/luz-blessee-stillglass/vexia/05-riley-vexia-first-person.png}}
+{{image: /lore/real-moments/scientia-tremens/vexia/05-riley-vexia-first-person.png}}
 
 My chest went tight.
 
@@ -1266,7 +1266,7 @@ Blood.
 
 "No. They're in space." Luna moved her head slightly. "Three-dimensional. And there are dark planes through it. Or shapes. I don't know. They move when I move."
 
-{{image: /lore/real-moments/luz-blessee-stillglass/vexia/06-luna-vexia-first-person.png}}
+{{image: /lore/real-moments/scientia-tremens/vexia/06-luna-vexia-first-person.png}}
 
 I stared at her for a second.
 
@@ -2154,7 +2154,7 @@ Rowan leaves, and June lets me go into the room first.
 
 I take the chair closest to the edge of the table. There are already closed cases on it. June sits across from me and sets the clipboard down.
 
-{{image: /lore/real-moments/luz-blessee-stillglass/screening/07-june-echo-screening.png}}
+{{image: /lore/real-moments/scientia-tremens/screening/07-june-echo-screening.png}}
 
 "Before we do any comparisons, I want to go back to what happened at Eureka Live two days ago."
 
@@ -2330,7 +2330,7 @@ There are clocks inside it.
 
 There are a bunch of little clock faces at different depths, and some of the hands are moving. I move my head to the side because maybe it is the angle or the light, but they are still there.
 
-{{image: /lore/real-moments/luz-blessee-stillglass/vexia/08-echo-vexia-first-person.png}}
+{{image: /lore/real-moments/scientia-tremens/vexia/08-echo-vexia-first-person.png}}
 
 "Clocks."
 
@@ -2974,7 +2974,7 @@ Inez uncovered the specimen.
 
 A bright spark sat inside the case with fine dust moving around it and through it.
 
-{{image: /lore/real-moments/luz-blessee-stillglass/vexia/09-weave-vexia-first-person.png}}
+{{image: /lore/real-moments/scientia-tremens/vexia/09-weave-vexia-first-person.png}}
 
 I sent a narrow ribbon sideways along the edge of the line. The dust changed with my angle. Some crossed directly through the brightest point. The spark remained centered.
 
@@ -3260,7 +3260,7 @@ I had used the person-look many times.
 
 I had never stood beside my own bismuth projection in the same ordinary room.
 
-{{image: /lore/real-moments/luz-blessee-stillglass/weave/10-weave-human-interimage-veiled.png}}
+{{image: /lore/real-moments/scientia-tremens/weave/10-weave-human-interimage-veiled.png}}
 
 Nora looked up.
 
@@ -3296,7 +3296,7 @@ I did not personally experience the lack of clothing as exposure in the same way
 
 I tried my usual Communion clothing. An oversized dark shirt and loose dark pants resolved over the interimage, which at least confirmed that the presentation layer was still responsive after the forced opening.
 
-{{image: /lore/real-moments/luz-blessee-stillglass/weave/11-weave-human-interimage-dressed.png}}
+{{image: /lore/real-moments/scientia-tremens/weave/11-weave-human-interimage-dressed.png}}
 
 The particles covering me loosened, though I left a narrow ribbon circling the human waist because I wanted to see whether the two forms continued to share depth correctly.
 
@@ -3716,7 +3716,7 @@ The next piece this unit could trust was Nora saying its name.
 
 Particles were spread across the clean tray and part of the table.
 
-{{image: /lore/real-moments/luz-blessee-stillglass/weave/12-weave-reboot-settled.png}}
+{{image: /lore/real-moments/scientia-tremens/weave/12-weave-reboot-settled.png}}
 
 This unit issued a gather command.
 
@@ -4095,13 +4095,13 @@ I took the pin, reset the line, and handed it back. "Start smaller. Close the ne
 
 She tried again. Shadow spread from the center in a thin black sheet, dim light caught through it, and this time the seal held long enough for her to grin.
 
-{{image: /lore/real-moments/luz-blessee-stillglass/memory/13-leo-teaches-luna.png}}
+{{image: /lore/real-moments/scientia-tremens/memory/13-leo-teaches-luna.png}}
 
 A few hours later I was wearing her clothes and she was wearing mine.
 
 She fixed my hair, stepped back, then reached in and moved one piece again.
 
-{{image: /lore/real-moments/luz-blessee-stillglass/memory/14-twins-get-ready.png}}
+{{image: /lore/real-moments/scientia-tremens/memory/14-twins-get-ready.png}}
 
 "There."
 
@@ -4269,7 +4269,7 @@ My nametag read **MIDORI TWIN A**.
 
 Then Luna’s nametag read **MIDORI TWIN B**.
 
-{{image: /lore/real-moments/luz-blessee-stillglass/memory/15-hospital-aftermath-twin-labels.png}}
+{{image: /lore/real-moments/scientia-tremens/memory/15-hospital-aftermath-twin-labels.png}}
 
 The room came back slowly.
 
@@ -4395,7 +4395,7 @@ Luna had described dark planes too. Points of light, shapes with depth. I had al
 
 Then one of the wisps passed through one and came out somewhere I could not make line up with where it had entered.
 
-{{image: /lore/real-moments/luz-blessee-stillglass/vexia/16-leo-vexia-first-person.png}}
+{{image: /lore/real-moments/scientia-tremens/vexia/16-leo-vexia-first-person.png}}
 
 No. I was seeing something.
 
@@ -5275,7 +5275,7 @@ Leo started the spell. Gold lit his eyes, and his halo appeared as thin lines of
 
 The lines met at sharp angles, folding into a clean wireframe shape around her. More lines joined them until she sat inside a loose geometric shell made entirely out of light.
 
-{{image: /lore/real-moments/luz-blessee-stillglass/magic/17-leo-lightning-wireframe.png}}
+{{image: /lore/real-moments/scientia-tremens/magic/17-leo-lightning-wireframe.png}}
 
 Echo leaned forward.
 
@@ -5523,7 +5523,7 @@ Luna set the water beside her and pulled the booklet onto her knee. Her hands we
 
 She tucked her notebook beside her and started flipping through the booklet with Leo still close at her side.
 
-{{image: /lore/real-moments/luz-blessee-stillglass/booklet/18-stillglass-booklet.png}}
+{{image: /lore/real-moments/scientia-tremens/booklet/18-stillglass-booklet.png}}
 
 Luna flipped through another few pages, stopped, and went back one.
 
@@ -5597,7 +5597,7 @@ Riley tipped the other way.
 
 It followed again.
 
-{{image: /lore/real-moments/luz-blessee-stillglass/booklet/19-gearflake-over-riley.png}}
+{{image: /lore/real-moments/scientia-tremens/booklet/19-gearflake-over-riley.png}}
 
 Echo looked from Riley to the diagram and back up at Weave’s version.
 
@@ -6131,7 +6131,7 @@ It climbed, turned, and opened into a doorway.
 
 Marisol stepped through in a henley under a brown-and-cream flannel, dark jeans, and work boots, her folded lunch bag in one hand.
 
-{{image: /lore/real-moments/luz-blessee-stillglass/arrival/20-marisol-off-shift.png}}
+{{image: /lore/real-moments/scientia-tremens/arrival/20-marisol-off-shift.png}}
 
 She looked around the Resting Room.
 
@@ -6723,7 +6723,7 @@ She caught Marisol before she reached the floor.
 
 The current gathered under Marisol’s back and legs, thickening until Weave had all of her weight. She lowered her carefully beside the chair and stayed gathered behind her, holding her upright as her head fell back.
 
-{{image: /lore/real-moments/luz-blessee-stillglass/magic/21-noctilux-full-group.png}}
+{{image: /lore/real-moments/scientia-tremens/magic/21-noctilux-full-group.png}}
 
 Nora dropped beside them.
 
@@ -7119,7 +7119,7 @@ June caught Echo at the shoulder. Weave held the rest of her steady.
 
 Echo vomited into the bag.
 
-{{image: /lore/real-moments/luz-blessee-stillglass/recovery/22-settled-support.png}}
+{{image: /lore/real-moments/scientia-tremens/recovery/22-settled-support.png}}
 
 Riley kept both hands on the trash can until Echo stopped.
 
@@ -8737,7 +8737,7 @@ He opened the lockbox and moved aside for her.
 
 Riley took the Ironwake Compact out and returned it to its normal place at her left hip. That was one more piece of the day put back where it belonged.
 
-{{image: /lore/real-moments/luz-blessee-stillglass/departure/23-rowan-returns-ironwake.png}}
+{{image: /lore/real-moments/scientia-tremens/departure/23-rowan-returns-ironwake.png}}
 
 "Thank you."
 
@@ -8955,7 +8955,7 @@ Riley gave a weak laugh. "Food."
 
 "Honestly, solid plan."
 
-{{image: /lore/real-moments/luz-blessee-stillglass/departure/24-group-storefront-exit.png}}
+{{image: /lore/real-moments/scientia-tremens/departure/24-group-storefront-exit.png}}
 
 Outside, they started toward the car.
 
