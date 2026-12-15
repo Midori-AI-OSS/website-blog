@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
 
 import { SpeciesCareScanView } from '@/components/species-care/SpeciesCareScanView';
-import { fingerprintImageSource } from '@/lib/content/imageFingerprint.server';
+import { tryFingerprintImageSource } from '@/lib/content/imageFingerprint.server';
 import { transformPostImageUrl } from '@/lib/content/imageUrl';
 import {
   getSpeciesCareStaticRouteParams,
@@ -32,9 +32,11 @@ export default async function SpeciesCarePage({
   const result = await loadSpeciesCareCardByRoutePath(path, { version, profileVersion });
 
   if (!result) notFound();
-  const photoUrl = transformPostImageUrl(
-    await fingerprintImageSource(`/lore/species-photos/${result.record.slug}.png`),
+  const photoSource = await tryFingerprintImageSource(
+    `/lore/species-photos/${result.record.slug}.png`,
+    'species care scan photo',
   );
+  const photoUrl = photoSource ? transformPostImageUrl(photoSource) : undefined;
 
   return (
     <SpeciesCareScanView

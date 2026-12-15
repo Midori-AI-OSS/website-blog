@@ -40,7 +40,7 @@ export default async function LoreGameFullStoryPage({
   const sourceStoryPosts =
     povPosts.length > 0 ? povPosts : sortLorePosts(group.posts, 'story_order_asc');
   const [storyPosts, placeholderImageUrl] = await Promise.all([
-    fingerprintPosts(sourceStoryPosts),
+    fingerprintPosts(sourceStoryPosts, { imageFallbackSource: group.game.coverImage }),
     getFingerprintedPlaceholderImageUrl(),
   ]);
 

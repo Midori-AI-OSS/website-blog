@@ -7,12 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { AmbientCoverArt } from '@/components/blog/AmbientCoverArt';
 import { BlogCard } from '@/components/blog/BlogCard';
 import { usePageTransition } from '@/components/PageTransitionProvider';
-import {
-  type ArchivePeriod,
-  BLOG_PLACEHOLDER_URL,
-  getPeriodImageCandidates,
-  getPeriodTags,
-} from '@/lib/blog/archive';
+import { type ArchivePeriod, getPeriodTags } from '@/lib/blog/archive';
 import type { ParsedPost } from '@/lib/blog/parser';
 
 import {
@@ -82,12 +77,12 @@ export function BlogArchiveClient({ periods, placeholderImageUrl }: BlogArchiveC
 
       // Resolve cover image: try candidates, fall back to placeholder when exhausted
       const imageCandidates =
-        period.imageCandidates ?? getPeriodImageCandidates(period.newestMonth, period.year);
+        period.imageCandidates ?? (period.coverImageUrl ? [period.coverImageUrl] : []);
       const coverImageUrl: string =
         imageCandidates.length > 0 && coverErrorIndex < imageCandidates.length
           ? // biome-ignore lint/style/noNonNullAssertion: bounded by length check
             imageCandidates[coverErrorIndex]!
-          : (placeholderImageUrl ?? BLOG_PLACEHOLDER_URL);
+          : (placeholderImageUrl ?? '');
 
       // Tags for this period (from unfiltered posts)
       const tags = getPeriodTags(period.posts);
@@ -125,7 +120,7 @@ export function BlogArchiveClient({ periods, placeholderImageUrl }: BlogArchiveC
   const pickerItems = useMemo<PeriodPickerItem[]>(() => {
     return visiblePeriods.map((period) => {
       const candidates =
-        period.imageCandidates ?? getPeriodImageCandidates(period.newestMonth, period.year);
+        period.imageCandidates ?? (period.coverImageUrl ? [period.coverImageUrl] : []);
       const primary = candidates[0] ?? null;
       return {
         slug: period.key,

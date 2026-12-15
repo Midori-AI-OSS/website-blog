@@ -2,7 +2,11 @@ import { timingSafeEqual } from 'node:crypto';
 
 import { getPostBySlug, loadAllPosts } from '@/lib/blog/loader';
 import type { ParsedPost } from '@/lib/blog/parser';
-import { transformPostImageUrl } from '@/lib/content/imageUrl';
+import {
+  fingerprintImageSourceWithFallback,
+  fingerprintPostImages,
+} from '@/lib/content/imageFingerprint.server';
+import { POST_COVER_PLACEHOLDER_IMAGE, transformPostImageUrl } from '@/lib/content/imageUrl';
 import { extractIsoDateFromBlogFilename, normalizeIsoDateString } from '@/lib/content/publish';
 import { normalizeMarkdownForLlm, renderLlmPostText } from '@/lib/llm/text';
 import { getLorePostBySlug, loadAllLorePosts } from '@/lib/lore/loader';
@@ -45,10 +49,15 @@ function absoluteUrl(path: string): string {
   return new URL(path, SITE_URL).toString();
 }
 
-function getCoverImageUrl(post: ParsedPost): string | undefined {
+async function getCoverImageUrl(post: ParsedPost): Promise<string | undefined> {
   const coverImage = post.metadata.cover_image?.trim();
   if (!coverImage) return undefined;
-  return absoluteUrl(transformPostImageUrl(coverImage));
+  const fingerprintedCover = await fingerprintImageSourceWithFallback(
+    coverImage,
+    POST_COVER_PLACEHOLDER_IMAGE,
+    'MCP post cover',
+  );
+  return absoluteUrl(transformPostImageUrl(fingerprintedCover));
 }
 
 function getPublishDate(type: McpPostType, post: ParsedPost): string {
@@ -59,8 +68,12 @@ function getPublishDate(type: McpPostType, post: ParsedPost): string {
   return normalizeIsoDateString(post.metadata.date) ?? 'Unknown';
 }
 
-export function toMcpPostMetadata(type: McpPostType, post: ParsedPost): McpPostMetadata {
+export async function toMcpPostMetadata(
+  type: McpPostType,
+  post: ParsedPost,
+): Promise<McpPostMetadata> {
   const slug = getSlug(post);
+  const coverImageUrl = await getCoverImageUrl(post);
 
   return {
     type,
@@ -70,7 +83,7 @@ export function toMcpPostMetadata(type: McpPostType, post: ParsedPost): McpPostM
     publish_date: getPublishDate(type, post),
     tags: post.metadata.tags ?? [],
     canonical_url: absoluteUrl(`/${type}/${slug}`),
-    cover_image_url: getCoverImageUrl(post),
+    cover_image_url: coverImageUrl,
     game: post.metadata.game,
     story_order: post.metadata.story_order,
     episode_label: post.metadata.episode_label,
@@ -106,10 +119,12 @@ async function loadPosts(type: McpPostType): Promise<ParsedPost[]> {
 
 export async function listMcpPosts(type: McpPostType, limit?: number): Promise<McpPostMetadata[]> {
   const posts = await loadPosts(type);
-  return posts
-    .filter((post) => !hasPassword(post))
-    .slice(0, clampLimit(limit))
-    .map((post) => toMcpPostMetadata(type, post));
+  return Promise.all(
+    posts
+      .filter((post) => !hasPassword(post))
+      .slice(0, clampLimit(limit))
+      .map((post) => toMcpPostMetadata(type, post)),
+  );
 }
 
 export async function searchMcpPosts(
@@ -118,10 +133,12 @@ export async function searchMcpPosts(
   limit?: number,
 ): Promise<McpPostMetadata[]> {
   const posts = await loadPosts(type);
-  return posts
-    .filter((post) => !hasPassword(post) && matchesSearch(post, query))
-    .slice(0, clampLimit(limit))
-    .map((post) => toMcpPostMetadata(type, post));
+  return Promise.all(
+    posts
+      .filter((post) => !hasPassword(post) && matchesSearch(post, query))
+      .slice(0, clampLimit(limit))
+      .map((post) => toMcpPostMetadata(type, post)),
+  );
 }
 
 function passwordsMatch(expected: string, supplied: string | undefined): boolean {
@@ -147,7 +164,7 @@ export async function getMcpPost(
     return { found: false, access: 'not_found' };
   }
 
-  const metadata = toMcpPostMetadata(type, post);
+  const metadata = await toMcpPostMetadata(type, post);
   if (hasPassword(post) && !passwordsMatch(post.metadata.password ?? '', password)) {
     return {
       found: true,
@@ -157,10 +174,11 @@ export async function getMcpPost(
     };
   }
 
+  const fingerprintedPost = await fingerprintPostImages(post);
   return {
     found: true,
     access: 'granted',
     post: metadata,
-    content: renderLlmPostText(type, post),
+    content: renderLlmPostText(type, fingerprintedPost),
   };
 }

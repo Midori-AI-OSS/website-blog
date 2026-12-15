@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 
 import { getPostBySlug, loadAllPosts } from '@/lib/blog/loader';
+import { fingerprintPostImages } from '@/lib/content/imageFingerprint.server';
 import { renderLlmPostText } from '@/lib/llm/text';
 
 export const runtime = 'nodejs';
@@ -25,5 +26,6 @@ export async function GET(_request: Request, { params }: { params: Promise<{ slu
     return textResponse('Not found', 404);
   }
 
-  return textResponse(renderLlmPostText('blog', post));
+  const fingerprintedPost = await fingerprintPostImages(post);
+  return textResponse(renderLlmPostText('blog', fingerprintedPost));
 }

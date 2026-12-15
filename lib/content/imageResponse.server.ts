@@ -1,16 +1,23 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { NextResponse } from 'next/server';
-import { getImageResponseCacheControl, imageByteCache } from './imageByteCache.server';
+import { imageByteCache } from './imageByteCache.server';
 import { getFileFingerprint } from './imageFingerprint.server';
+
+const IMMUTABLE_IMAGE_CACHE_CONTROL = 'public, max-age=31536000, immutable';
 
 interface ImageResponseOptions {
   filepath: string;
   cachePath: string;
   contentType: string;
-  cacheTtlSeconds: number;
-  hasVersion: boolean;
-  requestedVersion: string | null;
+  requestedVersions: string[];
+}
+
+function invalidFingerprintResponse(): NextResponse {
+  return new NextResponse('A valid SHA-256 image fingerprint is required', {
+    status: 400,
+    headers: { 'Cache-Control': 'no-store' },
+  });
 }
 
 function versionMismatchResponse(): NextResponse {
@@ -24,43 +31,42 @@ export async function serveFingerprintedImage({
   filepath,
   cachePath,
   contentType,
-  cacheTtlSeconds,
-  hasVersion,
-  requestedVersion,
+  requestedVersions,
 }: ImageResponseOptions): Promise<NextResponse> {
+  if (requestedVersions.length !== 1 || !/^[a-f\d]{64}$/i.test(requestedVersions[0] ?? '')) {
+    return invalidFingerprintResponse();
+  }
+
+  const requestedVersion = requestedVersions[0]?.toLowerCase();
+  if (!requestedVersion) return invalidFingerprintResponse();
+
   const fingerprintFromMetadata = await getFileFingerprint(filepath);
-  const requestedIsValid =
-    !hasVersion || (requestedVersion !== null && /^[a-f\d]{64}$/i.test(requestedVersion));
-  if (!requestedIsValid || (hasVersion && requestedVersion !== fingerprintFromMetadata)) {
+  if (requestedVersion !== fingerprintFromMetadata) {
     return versionMismatchResponse();
   }
 
-  const responseCacheControl = getImageResponseCacheControl(
-    hasVersion ? cacheTtlSeconds : 60,
-    hasVersion,
-  );
   const cacheKey = `${cachePath}:${fingerprintFromMetadata}`;
   const cached = imageByteCache.get(cacheKey);
   if (cached) {
     return new NextResponse(new Uint8Array(cached.data), {
       headers: {
         'Content-Type': cached.contentType,
-        'Cache-Control': responseCacheControl,
+        'Cache-Control': IMMUTABLE_IMAGE_CACHE_CONTROL,
       },
     });
   }
 
   const data = await readFile(filepath);
   const fingerprintFromData = createHash('sha256').update(data).digest('hex');
-  if (hasVersion && requestedVersion !== fingerprintFromData) return versionMismatchResponse();
+  if (requestedVersion !== fingerprintFromData) return versionMismatchResponse();
 
   const finalCacheKey = `${cachePath}:${fingerprintFromData}`;
-  imageByteCache.set(finalCacheKey, { data, contentType }, cacheTtlSeconds);
+  imageByteCache.set(finalCacheKey, { data, contentType });
 
   return new NextResponse(new Uint8Array(data), {
     headers: {
       'Content-Type': contentType,
-      'Cache-Control': responseCacheControl,
+      'Cache-Control': IMMUTABLE_IMAGE_CACHE_CONTROL,
     },
   });
 }

@@ -162,39 +162,90 @@ function withFingerprint(rawUrl: string, fingerprint: string): string {
   return `${parsed.pathname}${query ? `?${query}` : ''}${parsed.hash}`;
 }
 
-/**
- * Add or refresh the file-content fingerprint on a local Blog/Lore source URL.
- * External, unsupported, and missing files stay valid legacy URLs.
- */
-export async function fingerprintImageSource(rawUrl: string): Promise<string> {
-  const staticPath = getStaticImagePath(rawUrl);
+function getErrorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+async function fingerprintSource(rawUrl: string, includeShared: boolean): Promise<string> {
+  const staticPath = getStaticImagePath(rawUrl, includeShared);
   if (!staticPath) return rawUrl;
 
   try {
     const fingerprint = await getFileFingerprint(staticPath.filepath);
     return withFingerprint(rawUrl, fingerprint);
-  } catch {
-    return rawUrl;
+  } catch (error) {
+    throw new Error(`Unable to fingerprint local image ${rawUrl}: ${getErrorMessage(error)}`, {
+      cause: error,
+    });
   }
 }
 
-export async function fingerprintPostImageTokenSource(rawUrl: string): Promise<string> {
-  const staticPath = getStaticImagePath(rawUrl, true);
-  if (!staticPath) return rawUrl;
+/** Add or refresh a file-content fingerprint on a local Blog or Lore source URL. */
+export async function fingerprintImageSource(rawUrl: string): Promise<string> {
+  return fingerprintSource(rawUrl, false);
+}
 
+/** Add or refresh a file-content fingerprint on a local Blog, Lore, or Shared token URL. */
+export async function fingerprintPostImageTokenSource(rawUrl: string): Promise<string> {
+  return fingerprintSource(rawUrl, true);
+}
+
+export async function fingerprintImageSourceWithFallback(
+  rawUrl: string,
+  fallbackSource: string,
+  context: string,
+  includeShared = false,
+): Promise<string> {
+  const fingerprint = includeShared ? fingerprintPostImageTokenSource : fingerprintImageSource;
   try {
-    const fingerprint = await getFileFingerprint(staticPath.filepath);
-    return withFingerprint(rawUrl, fingerprint);
-  } catch {
-    return rawUrl;
+    return await fingerprint(rawUrl);
+  } catch (error) {
+    console.error(
+      `Unable to fingerprint ${context} ${rawUrl}; using ${fallbackSource}:`,
+      getErrorMessage(error),
+    );
+    if (rawUrl === fallbackSource) throw error;
+
+    try {
+      return await fingerprint(fallbackSource);
+    } catch (fallbackError) {
+      console.error(
+        `Unable to fingerprint the ${context} fallback ${fallbackSource}:`,
+        getErrorMessage(fallbackError),
+      );
+      throw fallbackError;
+    }
+  }
+}
+
+export async function tryFingerprintImageSource(
+  rawUrl: string,
+  context: string,
+): Promise<string | undefined> {
+  try {
+    return await fingerprintImageSource(rawUrl);
+  } catch (error) {
+    console.error(
+      `Unable to fingerprint ${context} ${rawUrl}; omitting the image:`,
+      getErrorMessage(error),
+    );
+    return undefined;
   }
 }
 
 export async function getFingerprintedPlaceholderImageUrl(): Promise<string> {
-  return transformPostImageUrl(await fingerprintImageSource(POST_COVER_PLACEHOLDER_IMAGE));
+  try {
+    return transformPostImageUrl(await fingerprintImageSource(POST_COVER_PLACEHOLDER_IMAGE));
+  } catch (error) {
+    console.error(
+      `Unable to fingerprint required image placeholder ${POST_COVER_PLACEHOLDER_IMAGE}:`,
+      getErrorMessage(error),
+    );
+    throw error;
+  }
 }
 
-async function fingerprintImageTokens(markdown: string): Promise<string> {
+async function fingerprintImageTokens(markdown: string, fallbackSource: string): Promise<string> {
   const matches = [...markdown.matchAll(/\{\{\s*image\s*:\s*([^}]+?)\s*\}\}/gi)];
   if (matches.length === 0) return markdown;
 
@@ -203,7 +254,12 @@ async function fingerprintImageTokens(markdown: string): Promise<string> {
       const token = match[0];
       const rawPath = match[1]?.trim();
       if (!token || !rawPath) return [token ?? '', token ?? ''] as const;
-      const versionedPath = await fingerprintPostImageTokenSource(rawPath);
+      const versionedPath = await fingerprintImageSourceWithFallback(
+        rawPath,
+        fallbackSource,
+        'post image token',
+        true,
+      );
       return [token, token.replace(rawPath, versionedPath)] as const;
     }),
   );
@@ -215,26 +271,80 @@ async function fingerprintImageTokens(markdown: string): Promise<string> {
   return output;
 }
 
+async function fingerprintMarkdownImageLinks(
+  markdown: string,
+  fallbackSource: string,
+): Promise<string> {
+  const matches = [...markdown.matchAll(/(!\[[^\]]*\]\()([^\s)]+)((?:\s+"[^"]*")?\))/g)];
+  if (matches.length === 0) return markdown;
+
+  const replacements = await Promise.all(
+    matches.map(async (match) => {
+      const fullMatch = match[0];
+      const rawUrl = match[2];
+      if (!fullMatch || !rawUrl) return [fullMatch ?? '', fullMatch ?? ''] as const;
+
+      const versionedUrl = await fingerprintImageSourceWithFallback(
+        rawUrl,
+        fallbackSource,
+        'Markdown image',
+        true,
+      );
+      return [fullMatch, fullMatch.replace(rawUrl, versionedUrl)] as const;
+    }),
+  );
+
+  let output = markdown;
+  for (const [source, replacement] of replacements) {
+    if (source && source !== replacement) output = output.replace(source, replacement);
+  }
+  return output;
+}
+
+export interface FingerprintPostImagesOptions {
+  placeholderSource?: string;
+  imageFallbackSource?: string;
+}
+
 export async function fingerprintPostImages(
   post: ParsedPost,
-  placeholderSource: string = POST_COVER_PLACEHOLDER_IMAGE,
+  options: FingerprintPostImagesOptions = {},
 ): Promise<ParsedPost> {
+  const placeholderSource = options.placeholderSource ?? POST_COVER_PLACEHOLDER_IMAGE;
   const sourceCover = post.metadata.cover_image?.trim() || placeholderSource;
-  const [coverImage, content] = await Promise.all([
-    fingerprintImageSource(sourceCover),
-    fingerprintImageTokens(post.content),
-  ]);
+  const placeholder = await fingerprintImageSourceWithFallback(
+    placeholderSource,
+    placeholderSource,
+    'required post image placeholder',
+  );
+  const coverImage = await fingerprintImageSourceWithFallback(
+    sourceCover,
+    placeholderSource,
+    'post cover',
+  );
+  const tokenFallbackSource = options.imageFallbackSource
+    ? await fingerprintImageSourceWithFallback(
+        options.imageFallbackSource,
+        placeholderSource,
+        'post image fallback',
+      )
+    : coverImage || placeholder;
+  const tokenContent = await fingerprintImageTokens(post.content, tokenFallbackSource);
+  const versionedContent = await fingerprintMarkdownImageLinks(tokenContent, tokenFallbackSource);
 
   return {
     ...post,
     metadata: { ...post.metadata, cover_image: coverImage },
-    content,
-    rawMarkdown: post.rawMarkdown === post.content ? content : post.rawMarkdown,
+    content: versionedContent,
+    rawMarkdown: post.rawMarkdown === post.content ? versionedContent : post.rawMarkdown,
   };
 }
 
-export async function fingerprintPosts(posts: readonly ParsedPost[]): Promise<ParsedPost[]> {
-  return Promise.all(posts.map((post) => fingerprintPostImages(post)));
+export async function fingerprintPosts(
+  posts: readonly ParsedPost[],
+  options: FingerprintPostImagesOptions = {},
+): Promise<ParsedPost[]> {
+  return Promise.all(posts.map((post) => fingerprintPostImages(post, options)));
 }
 
 export async function fingerprintArchivePeriods(
@@ -287,7 +397,10 @@ async function readArchiveArtwork(source: string) {
       url: transformPostImageUrl(withFingerprint(source, fingerprint)),
       dimensions: await dimensions,
     };
-  } catch {
+  } catch (error) {
+    if (!(error && typeof error === 'object' && 'code' in error && error.code === 'ENOENT')) {
+      console.error(`Unable to fingerprint archive artwork ${source}:`, getErrorMessage(error));
+    }
     return null;
   }
 }
@@ -298,9 +411,15 @@ export async function fingerprintLoreGameGroups(
   return Promise.all(
     groups.map(async (group) => {
       const [posts, coverImage] = await Promise.all([
-        fingerprintPosts(group.posts),
+        fingerprintPosts(group.posts, {
+          imageFallbackSource: group.game.coverImage ?? POST_COVER_PLACEHOLDER_IMAGE,
+        }),
         group.game.coverImage
-          ? fingerprintImageSource(group.game.coverImage)
+          ? fingerprintImageSourceWithFallback(
+              group.game.coverImage,
+              POST_COVER_PLACEHOLDER_IMAGE,
+              'Lore game cover',
+            )
           : Promise.resolve(undefined),
       ]);
       return {
@@ -321,16 +440,21 @@ export async function fingerprintSpeciesCareCards(
         const slug = card.record?.slug;
         if (card.status !== 'loaded' || !slug) return [key, card] as const;
 
-        const [photoUrl, backgroundPhotoUrl] = await Promise.all([
-          fingerprintImageSource(`/lore/species-photos/${slug}.png`),
-          fingerprintImageSource(`/lore/species-photos/backgrounds/${slug}-signing.png`),
+        const [photoSource, backgroundPhotoSource] = await Promise.all([
+          tryFingerprintImageSource(`/lore/species-photos/${slug}.png`, 'species photo'),
+          tryFingerprintImageSource(
+            `/lore/species-photos/backgrounds/${slug}-signing.png`,
+            'species signing photo',
+          ),
         ]);
         return [
           key,
           {
             ...card,
-            photoUrl: transformPostImageUrl(photoUrl),
-            backgroundPhotoUrl: transformPostImageUrl(backgroundPhotoUrl),
+            photoUrl: photoSource ? transformPostImageUrl(photoSource) : undefined,
+            backgroundPhotoUrl: backgroundPhotoSource
+              ? transformPostImageUrl(backgroundPhotoSource)
+              : undefined,
           },
         ] as const;
       }),

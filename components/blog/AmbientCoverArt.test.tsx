@@ -201,7 +201,10 @@ describe('AmbientCoverArt', () => {
   test('defers card backgrounds, validation, and palette extraction until near the viewport', async () => {
     const post = {
       filename: '2026-05-07.md',
-      metadata: { title: 'Deferred card', cover_image: '/blog/deferred-card.png' },
+      metadata: {
+        title: 'Deferred card',
+        cover_image: `/blog/deferred-card.png?v=${'a'.repeat(64)}`,
+      },
       content: '',
       rawMarkdown: '',
     };
@@ -220,8 +223,8 @@ describe('AmbientCoverArt', () => {
     });
     expect(container.querySelector('div[aria-hidden]') !== null).toBe(true);
     expect(requestedImages).toEqual([
-      '/api/blog-images/deferred-card.png',
-      '/api/blog-images/deferred-card.png',
+      `/api/blog-images/deferred-card.png?v=${'a'.repeat(64)}`,
+      `/api/blog-images/deferred-card.png?v=${'a'.repeat(64)}`,
     ]);
     expect(observer?.disconnected).toBe(true);
 

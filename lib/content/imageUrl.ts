@@ -3,9 +3,13 @@
  */
 
 export const POST_COVER_PLACEHOLDER_IMAGE = '/blog/placeholder.png';
-export const POST_COVER_PLACEHOLDER_IMAGE_URL = '/api/blog-images/placeholder.png';
 
 type TokenImageArea = 'lore' | 'shared';
+
+function hasValidFingerprint(parsed: URL): boolean {
+  const versions = parsed.searchParams.getAll('v');
+  return versions.length === 1 && /^[a-f\d]{64}$/i.test(versions[0] ?? '');
+}
 
 function getTokenImageApiUrl(rawPath: string, area: TokenImageArea): string | null {
   const raw = rawPath.trim();
@@ -18,6 +22,7 @@ function getTokenImageApiUrl(rawPath: string, area: TokenImageArea): string | nu
     return null;
   }
   if (parsed.origin !== 'http://local.invalid') return null;
+  if (!hasValidFingerprint(parsed)) return null;
 
   const prefix = `/${area}/`;
   if (!parsed.pathname.toLowerCase().startsWith(prefix)) return null;
@@ -51,6 +56,7 @@ export function transformPostImageUrl(url: string): string {
   if (parsed.origin !== 'http://local.invalid') return url;
 
   if (parsed.pathname.startsWith('/blog/')) {
+    if (!hasValidFingerprint(parsed)) return url;
     return `/api/blog-images/${parsed.pathname.slice('/blog/'.length)}${parsed.search}${parsed.hash}`;
   }
 
@@ -61,9 +67,24 @@ export function transformPostImageUrl(url: string): string {
   return url;
 }
 
-export function resolvePostCoverImageUrl(url: string | null | undefined): string {
+export function resolvePostCoverImageUrl(
+  url: string | null | undefined,
+  placeholderUrl: string,
+): string {
   const trimmed = typeof url === 'string' ? url.trim() : '';
-  return trimmed ? transformPostImageUrl(trimmed) : POST_COVER_PLACEHOLDER_IMAGE_URL;
+  if (!trimmed) return placeholderUrl;
+
+  try {
+    const parsed = new URL(trimmed, 'http://local.invalid');
+    const isLocalImageSource =
+      parsed.origin === 'http://local.invalid' &&
+      (parsed.pathname.startsWith('/blog/') || parsed.pathname.startsWith('/lore/'));
+    if (isLocalImageSource && !hasValidFingerprint(parsed)) return placeholderUrl;
+  } catch {
+    return placeholderUrl;
+  }
+
+  return transformPostImageUrl(trimmed);
 }
 
 export function toLoreImageApiUrl(rawPath: string): string | null {

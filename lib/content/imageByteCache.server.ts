@@ -11,6 +11,8 @@ export class ImageByteCache {
   private readonly entries = new Map<string, ImageByteCacheEntry>();
   private byteSize = 0;
 
+  constructor(private readonly maxBytes = IMAGE_BYTE_CACHE_MAX_BYTES) {}
+
   get sizeBytes(): number {
     return this.byteSize;
   }
@@ -28,23 +30,15 @@ export class ImageByteCache {
     return entry;
   }
 
-  set(
-    key: string,
-    value: Omit<ImageByteCacheEntry, 'expiresAt'>,
-    ttlSeconds: number,
-    now: number = Date.now(),
-  ): void {
+  set(key: string, value: Omit<ImageByteCacheEntry, 'expiresAt'>, now: number = Date.now()): void {
     this.delete(key);
-    if (value.data.byteLength > IMAGE_BYTE_CACHE_MAX_BYTES) return;
+    if (value.data.byteLength > this.maxBytes) return;
 
     const entry: ImageByteCacheEntry = {
       ...value,
-      expiresAt: now + Math.min(ttlSeconds * 1000, IMAGE_BYTE_CACHE_MAX_TTL_MS),
+      expiresAt: now + IMAGE_BYTE_CACHE_MAX_TTL_MS,
     };
-    while (
-      this.byteSize + entry.data.byteLength > IMAGE_BYTE_CACHE_MAX_BYTES &&
-      this.entries.size > 0
-    ) {
+    while (this.byteSize + entry.data.byteLength > this.maxBytes && this.entries.size > 0) {
       const oldestKey = this.entries.keys().next().value as string | undefined;
       if (!oldestKey) break;
       this.delete(oldestKey);
@@ -68,8 +62,3 @@ export class ImageByteCache {
 }
 
 export const imageByteCache = new ImageByteCache();
-
-export function getImageResponseCacheControl(ttlSeconds: number, fingerprinted: boolean): string {
-  const immutable = fingerprinted ? ', immutable' : '';
-  return `public, max-age=${Math.max(0, Math.floor(ttlSeconds))}${immutable}`;
-}
