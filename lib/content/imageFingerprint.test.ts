@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { NextRequest } from 'next/server';
 import { groupPostsIntoArchivePeriods } from '@/lib/blog/archive';
+import { preparePostMarkdown } from '@/lib/markdown/postMarkdown';
 import { GET as getBlogImage } from '../../app/api/blog-images/[...path]/route';
 import { imageByteCache } from './imageByteCache.server';
 import {
@@ -15,7 +16,7 @@ import {
   getFingerprintedPlaceholderImageUrl,
   tryFingerprintImageSource,
 } from './imageFingerprint.server';
-import { POST_COVER_PLACEHOLDER_IMAGE } from './imageUrl';
+import { POST_COVER_PLACEHOLDER_IMAGE, transformPostImageUrl } from './imageUrl';
 
 let testDirectory = '';
 
@@ -153,8 +154,36 @@ describe('image fingerprints and image response caching', () => {
       });
 
       expect(post.metadata.cover_image).toBe(placeholderSource);
-      expect(post.content).toContain(placeholderSource);
+      const placeholderApiUrl = transformPostImageUrl(placeholder);
+      const renderedMarkdown = preparePostMarkdown(post.content);
+      expect(renderedMarkdown).toContain(`![Image fallback](${placeholderApiUrl})`);
+      expect(renderedMarkdown).not.toContain('{{image:');
       expect(post.content).not.toContain('/api/lore-images/missing-image-for-fingerprint-test.png');
+      expect(consoleError).toHaveBeenCalled();
+    } finally {
+      consoleError.mockRestore();
+    }
+  });
+
+  test('renders a missing Lore token as Markdown with the fingerprinted cover fallback', async () => {
+    const coverPath = '/lore/luna-lux-maboroshi.png';
+    const coverBytes = await readFile(join(process.cwd(), 'public', coverPath));
+    const coverFingerprint = createHash('sha256').update(coverBytes).digest('hex');
+    const content = '{{image: /lore/missing-image-for-fingerprint-test.png}}';
+    const consoleError = spyOn(console, 'error').mockImplementation(() => {});
+
+    try {
+      const post = await fingerprintPostImages({
+        filename: 'missing-lore-image-test.md',
+        metadata: { title: 'Missing Lore image test', cover_image: coverPath },
+        content,
+        rawMarkdown: content,
+      });
+
+      expect(post.content).toContain(
+        `![Image fallback](/api/lore-images/luna-lux-maboroshi.png?v=${coverFingerprint})`,
+      );
+      expect(post.content).not.toContain('{{image:');
       expect(consoleError).toHaveBeenCalled();
     } finally {
       consoleError.mockRestore();

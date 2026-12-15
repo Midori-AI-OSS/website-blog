@@ -14,7 +14,7 @@ export const dynamic = 'force-dynamic';
 
 export const metadata = createTestPageMetadata(
   'Lore token test',
-  'View Lore and shared owner-folder images plus species care cards inside a story.',
+  'View fingerprinted Lore and shared owner-folder images, the missing-image cover fallback, and species care cards inside a story.',
 );
 
 export default async function LoreTokensTestPage() {
@@ -28,7 +28,7 @@ export default async function LoreTokensTestPage() {
   return (
     <TestPageShell
       title="Lore image and species card tokens"
-      description="This page demonstrates Lore and shared owner-folder image tokens and species card embeds inside a Lore story."
+      description="This page demonstrates SHA-256 fingerprinted Lore and shared-folder images with immutable one-year caching, the fingerprinted story-cover fallback for a missing image, and species card embeds."
       indexHref="/lore/test"
       indexLabel="Lore"
     >

@@ -6,7 +6,7 @@ import { type ArchivePeriod, getPeriodImageCandidates } from '@/lib/blog/archive
 import type { ParsedPost } from '@/lib/blog/parser';
 import type { LoreGameGroup } from '@/lib/lore/loader';
 import type { SpeciesCareCardEmbedMap } from '@/lib/species-care/types';
-import { POST_COVER_PLACEHOLDER_IMAGE, transformPostImageUrl } from './imageUrl';
+import { POST_COVER_PLACEHOLDER_IMAGE, toPostImageApiUrl, transformPostImageUrl } from './imageUrl';
 
 const FINGERPRINT_CACHE_MAX_ENTRIES = 2048;
 const imageFingerprintCache = new Map<string, CachedFingerprint>();
@@ -190,15 +190,20 @@ export async function fingerprintPostImageTokenSource(rawUrl: string): Promise<s
   return fingerprintSource(rawUrl, true);
 }
 
-export async function fingerprintImageSourceWithFallback(
+interface FingerprintedImageSource {
+  source: string;
+  usedFallback: boolean;
+}
+
+async function fingerprintImageSourceWithFallbackResult(
   rawUrl: string,
   fallbackSource: string,
   context: string,
   includeShared = false,
-): Promise<string> {
+): Promise<FingerprintedImageSource> {
   const fingerprint = includeShared ? fingerprintPostImageTokenSource : fingerprintImageSource;
   try {
-    return await fingerprint(rawUrl);
+    return { source: await fingerprint(rawUrl), usedFallback: false };
   } catch (error) {
     console.error(
       `Unable to fingerprint ${context} ${rawUrl}; using ${fallbackSource}:`,
@@ -207,7 +212,7 @@ export async function fingerprintImageSourceWithFallback(
     if (rawUrl === fallbackSource) throw error;
 
     try {
-      return await fingerprint(fallbackSource);
+      return { source: await fingerprint(fallbackSource), usedFallback: true };
     } catch (fallbackError) {
       console.error(
         `Unable to fingerprint the ${context} fallback ${fallbackSource}:`,
@@ -216,6 +221,17 @@ export async function fingerprintImageSourceWithFallback(
       throw fallbackError;
     }
   }
+}
+
+export async function fingerprintImageSourceWithFallback(
+  rawUrl: string,
+  fallbackSource: string,
+  context: string,
+  includeShared = false,
+): Promise<string> {
+  return (
+    await fingerprintImageSourceWithFallbackResult(rawUrl, fallbackSource, context, includeShared)
+  ).source;
 }
 
 export async function tryFingerprintImageSource(
@@ -254,13 +270,18 @@ async function fingerprintImageTokens(markdown: string, fallbackSource: string):
       const token = match[0];
       const rawPath = match[1]?.trim();
       if (!token || !rawPath) return [token ?? '', token ?? ''] as const;
-      const versionedPath = await fingerprintImageSourceWithFallback(
+      const result = await fingerprintImageSourceWithFallbackResult(
         rawPath,
         fallbackSource,
         'post image token',
         true,
       );
-      return [token, token.replace(rawPath, versionedPath)] as const;
+      if (result.usedFallback) {
+        const fallbackImageUrl =
+          toPostImageApiUrl(result.source) ?? transformPostImageUrl(result.source);
+        return [token, `![Image fallback](${fallbackImageUrl})`] as const;
+      }
+      return [token, token.replace(rawPath, result.source)] as const;
     }),
   );
 

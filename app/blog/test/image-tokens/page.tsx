@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic';
 
 export const metadata = createTestPageMetadata(
   'Blog image-token test',
-  'See Blog image tokens load Lore images and shared owner-folder paths, with a placeholder for a missing image.',
+  'See SHA-256 fingerprinted Blog image tokens load Lore images and shared owner-folder paths, with an immutable placeholder fallback for a missing image.',
 );
 
 export default async function BlogImageTokensTestPage() {
@@ -24,7 +24,7 @@ export default async function BlogImageTokensTestPage() {
   return (
     <TestPageShell
       title="Blog image tokens"
-      description="This page shows a Blog post using an existing Lore image, a shared owner-folder path, and the placeholder when an image is missing."
+      description="This page shows Blog image tokens with SHA-256 fingerprints and immutable one-year caching, plus the fingerprinted placeholder fallback for a missing image."
       indexHref="/blog/test"
       indexLabel="Blog"
     >
