@@ -1,0 +1,29 @@
+name: TTS Test
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.2'
+
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+
+      - run: bun install
+
+      - run: uv python install 3.14
+
+      - run: uv sync --directory tts --upgrade-package 'transformers>=4.57,<5'
+
+      - run: uv run --directory tts --with httpx python -m unittest discover -s tests -v
+
+      - run: bun run validate:narration
