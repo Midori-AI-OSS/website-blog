@@ -1001,6 +1001,7 @@ describe('TtsPlayer', () => {
             manifest: {
               cache_version: TTS_CACHE_VERSION,
               content_hash: TEST_CONTENT_HASH,
+              package_hash: TEST_PACKAGE_HASH,
               offset_unit: TTS_OFFSET_UNIT,
               text_length: TEST_DOCUMENT.text.length,
               paragraph_gap_ms: 500,
