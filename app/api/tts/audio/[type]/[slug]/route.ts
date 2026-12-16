@@ -1,8 +1,5 @@
 import { type NextRequest, NextResponse } from 'next/server';
-import {
-  isValidTtsPlaybackIdentity,
-  ttsPlaybackIdentityQuery,
-} from '@/lib/tts/contract';
+import { isValidTtsPlaybackIdentity, ttsPlaybackIdentityQuery } from '@/lib/tts/contract';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -85,4 +82,3 @@ export async function GET(
     );
   }
 }
-

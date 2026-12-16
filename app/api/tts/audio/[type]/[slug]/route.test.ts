@@ -99,4 +99,3 @@ describe('/api/tts/audio/[type]/[slug]', () => {
     expect(response.headers.get('cache-control')).toBe('no-store');
   });
 });
-

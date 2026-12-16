@@ -1,12 +1,12 @@
 import { join } from 'node:path';
 import { loadAllPosts } from '@/lib/blog/loader';
-import { loadAllLorePosts } from '@/lib/lore/loader';
 import {
   blogTtsPrerecordedTestPost,
   blogTtsTestPost,
   loreTtsPrerecordedTestPost,
   loreTtsTestPost,
 } from '@/lib/content/test-posts';
+import { loadAllLorePosts } from '@/lib/lore/loader';
 import { deriveSpeechDocument, hashSpeechDocument } from '@/lib/tts/speechDocument';
 
 interface NarrationDocumentRecord {

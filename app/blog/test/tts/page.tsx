@@ -4,10 +4,7 @@ import {
   getFingerprintedPlaceholderImageUrl,
 } from '@/lib/content/imageFingerprint.server';
 import { createTestPageMetadata } from '@/lib/content/test-page-metadata';
-import {
-  blogTtsPrerecordedTestPost,
-  blogTtsTestPost,
-} from '@/lib/content/test-posts';
+import { blogTtsPrerecordedTestPost, blogTtsTestPost } from '@/lib/content/test-posts';
 
 import { PostPageClient } from '../../[slug]/PostPageClient';
 
@@ -43,4 +40,3 @@ export default async function BlogTtsTestPage() {
     </TestPageShell>
   );
 }
-

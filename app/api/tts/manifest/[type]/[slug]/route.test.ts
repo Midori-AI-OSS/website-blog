@@ -20,7 +20,7 @@ afterEach(() => {
 describe('/api/tts/manifest/[type]/[slug]', () => {
   test('serves a finalized manifest with the immutable policy', async () => {
     globalThis.fetch = (async () =>
-      new Response('{"package_hash":"' + packageHash + '"}', {
+      new Response(`{"package_hash":"${packageHash}"}`, {
         headers: {
           'cache-control': 'public, max-age=31536000, immutable',
           'content-type': 'application/json',

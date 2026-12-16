@@ -1,13 +1,13 @@
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { loadAllPosts } from '@/lib/blog/loader';
-import { loadAllLorePosts } from '@/lib/lore/loader';
 import {
   blogTtsPrerecordedTestPost,
   blogTtsTestPost,
   loreTtsPrerecordedTestPost,
   loreTtsTestPost,
 } from '@/lib/content/test-posts';
+import { loadAllLorePosts } from '@/lib/lore/loader';
 import { deriveSpeechDocument, hashSpeechDocument } from '@/lib/tts/speechDocument';
 
 const rawArgs = process.argv.slice(2);
@@ -36,10 +36,7 @@ const testPosts = [
   loreTtsTestPost,
 ];
 const posts = type === 'blog' ? blogPosts : lorePosts;
-const candidates = [
-  ...posts,
-  ...testPosts.filter((post) => post.filename.startsWith(`${type}-`)),
-];
+const candidates = [...posts, ...testPosts.filter((post) => post.filename.startsWith(`${type}-`))];
 const post = candidates.find((candidate) => candidate.filename.replace(/\.md$/i, '') === slug);
 
 if (!post) {

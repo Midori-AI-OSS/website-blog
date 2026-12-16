@@ -4,10 +4,7 @@ import {
   getFingerprintedPlaceholderImageUrl,
 } from '@/lib/content/imageFingerprint.server';
 import { createTestPageMetadata } from '@/lib/content/test-page-metadata';
-import {
-  loreTtsPrerecordedTestPost,
-  loreTtsTestPost,
-} from '@/lib/content/test-posts';
+import { loreTtsPrerecordedTestPost, loreTtsTestPost } from '@/lib/content/test-posts';
 
 import { LorePostPageClient } from '../../[slug]/LorePostPageClient';
 
@@ -43,4 +40,3 @@ export default async function LoreTtsTestPage() {
     </TestPageShell>
   );
 }
-

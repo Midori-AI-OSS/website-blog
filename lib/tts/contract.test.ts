@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import {
-  TTS_CACHE_VERSION,
   isValidTtsIdentity,
   isValidTtsPlaybackIdentity,
+  TTS_CACHE_VERSION,
   ttsPlaybackIdentityQuery,
 } from './contract';
 

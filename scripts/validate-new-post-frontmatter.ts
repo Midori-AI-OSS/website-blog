@@ -106,7 +106,7 @@ export function validatePostFrontmatter(
   const filename = basename(path);
   if (isBlog) {
     const nameDate = filename.slice(0, -3);
-    if (!isCalendarDate(nameDate) || filename !== nameDate + '.md') {
+    if (!isCalendarDate(nameDate) || filename !== `${nameDate}.md`) {
       errors.push('blog filename must be a valid YYYY-MM-DD.md date');
     }
   } else if (!LORE_SLUG.test(filename.slice(0, -3))) {

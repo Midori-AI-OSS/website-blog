@@ -35,4 +35,3 @@ export const blogTestPages: readonly TestPageDefinition[] = [
     purpose: 'Compare fast and delayed page transitions from the Blog Markdown example.',
   },
 ];
-

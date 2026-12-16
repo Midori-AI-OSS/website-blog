@@ -11,12 +11,12 @@ import {
 } from '@/lib/theme/artPalette';
 import {
   TTS_CACHE_VERSION,
+  TTS_CONTENT_HASH_PATTERN,
   TTS_OFFSET_UNIT,
   type TtsHighlightRange,
   type TtsManifest,
   type TtsState,
   type TtsStatusPayload,
-  TTS_CONTENT_HASH_PATTERN,
   ttsIdentityQuery,
   ttsPlaybackIdentityQuery,
 } from '@/lib/tts/contract';
@@ -181,7 +181,6 @@ export function TtsPlayer({
   const highlightKeyRef = useRef('');
   const chunkTransitioningRef = useRef(false);
 
-  const identityQuery = contentHash ? ttsIdentityQuery(contentHash) : '';
   const sharedChunkBaseUrl = contentHash
     ? `/api/tts/chunk/${encodeURIComponent(type)}/${encodeURIComponent(slug)}`
     : '';
@@ -1239,4 +1238,3 @@ export function TtsPlayer({
     </Box>
   );
 }
-
