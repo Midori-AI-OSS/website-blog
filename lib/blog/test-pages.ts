@@ -26,7 +26,8 @@ export const blogTestPages: readonly TestPageDefinition[] = [
   {
     href: '/blog/test/tts',
     title: 'Text-to-speech audio',
-    purpose: 'Generate and play a Blog reading with normal speech and fictional-language audio.',
+    purpose:
+      'Compare repository-backed statement recordings with the generated TTS fallback, pause timing, normal speech, and fictional-language playback.',
   },
   {
     href: '/transition-test?returnTo=%2Fblog%2Ftest%2Fmarkdown',
@@ -34,3 +35,4 @@ export const blogTestPages: readonly TestPageDefinition[] = [
     purpose: 'Compare fast and delayed page transitions from the Blog Markdown example.',
   },
 ];
+

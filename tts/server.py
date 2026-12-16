@@ -14,7 +14,7 @@ from typing import Any, Literal
 
 import numpy as np
 import soundfile as sf
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from kokoro import KModel, KPipeline
 from pydantic import BaseModel
@@ -33,6 +33,7 @@ from config import (
     ABYSSAL_UNKNOWN_REVERSE_GAIN,
     ABYSSAL_UNDERSTOOD_WHISPER_GAIN,
     ABYSSAL_WHISPER_NORMALIZATION_PEAK,
+    BLOG_AUDIO_ROOT,
     ACTIVE_AUDIO_PADDING_SECONDS,
     ACTIVE_AUDIO_THRESHOLD_FLOOR,
     ACTIVE_AUDIO_THRESHOLD_RATIO,
@@ -85,8 +86,10 @@ from config import (
     LAYERONE_SECOND_FRAGMENT_POSITION,
     LAYERONE_SECOND_FRAGMENT_SPAN_DIVISOR,
     LOCK_TIMEOUT,
+    LORE_AUDIO_ROOT,
     MAX_CHUNK_CHARS,
     MAX_WORKERS,
+    MAX_TTS_CACHE_BYTES,
     MIN_PLAYABLE_CHUNKS,
     MODEL_DEVICE,
     MODEL_SYNTHESIS_SPEED,
@@ -104,6 +107,13 @@ from config import (
     VOICE,
 )
 
+from narration import (
+    NarrationPackage,
+    NarrationValidationError,
+    statement_ranges as _narration_statement_ranges,
+    validate_narration_package,
+)
+
 VALID_TYPES = {"blog", "lore"}
 CONTENT_HASH_RE = re.compile(r"^[a-f0-9]{64}$")
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$", flags=re.IGNORECASE)
@@ -119,6 +129,7 @@ model: KModel | None = None
 pipeline: KPipeline | None = None
 voice_pack = None
 executor = ThreadPoolExecutor(max_workers=MAX_WORKERS)
+model_load_lock = threading.Lock()
 
 
 class SpeechParagraph(BaseModel):
@@ -145,8 +156,8 @@ class GenerateRequest(BaseModel):
     document: SpeechDocument
     slug: str
     type: str
-    content_hash: str
-    cache_version: str
+    content_hash: str | None = None
+    cache_version: str | None = None
 
 
 class RangeFileResponse(FileResponse):
@@ -156,6 +167,7 @@ class RangeFileResponse(FileResponse):
                 message = dict(message)
                 headers = MutableHeaders(raw=list(message["headers"]))
                 headers["accept-ranges"] = "bytes"
+                headers["cache-control"] = "no-store"
                 message["headers"] = headers.raw
             await send(message)
 
@@ -171,14 +183,14 @@ def _validate_type_and_slug(type_: str, slug: str) -> None:
         raise HTTPException(status_code=400, detail="Invalid slug")
 
 
-def _validate_identity(content_hash: str, cache_version: str) -> None:
+def _validate_identity(content_hash: str | None, cache_version: str | None) -> None:
+    if not isinstance(content_hash, str) or not CONTENT_HASH_RE.fullmatch(content_hash):
+        raise HTTPException(status_code=400, detail="Invalid or missing content hash")
     if cache_version != CACHE_VERSION:
         raise HTTPException(
             status_code=409,
             detail=f"Unsupported TTS cache version; expected {CACHE_VERSION}",
         )
-    if not CONTENT_HASH_RE.fullmatch(content_hash):
-        raise HTTPException(status_code=400, detail="Invalid content hash")
 
 
 def _document_hash_input(document: SpeechDocument) -> str:
@@ -348,6 +360,69 @@ def _cache_path(type_: str, slug: str, content_hash: str) -> Path:
     )
 
 
+def _audio_path_from_manifest(
+    type_: str, slug: str, content_hash: str, manifest: dict[str, Any] | None
+) -> Path:
+    audio_file = (manifest or {}).get("audio_file", "audio.wav")
+    if audio_file not in {"audio.wav", "audio.flac"}:
+        raise ValueError("Invalid cached TTS audio filename")
+    return _confined_cache_path(_cache_root(type_, slug, content_hash) / audio_file)
+
+
+def _sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def _calculate_package_hash(manifest: dict[str, Any]) -> str:
+    payload = dict(manifest)
+    payload.pop("package_hash", None)
+    canonical = json.dumps(
+        payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+    audio_hash = str(payload.get("audio_sha256", ""))
+    return hashlib.sha256(
+        b"tts-playback-package-v1\n" + audio_hash.encode("ascii") + b"\n" + canonical
+    ).hexdigest()
+
+
+def _finalize_manifest(
+    type_: str, slug: str, content_hash: str, manifest: dict[str, Any]
+) -> dict[str, Any]:
+    audio_path = _audio_path_from_manifest(type_, slug, content_hash, manifest)
+    manifest["audio_sha256"] = _sha256_file(audio_path)
+    manifest["package_hash"] = _calculate_package_hash(manifest)
+    _atomic_json_write(_manifest_path(type_, slug, content_hash), manifest)
+    if _cache_entry_size(_cache_root(type_, slug, content_hash)) > MAX_TTS_CACHE_BYTES:
+        raise ValueError("Finalized TTS package exceeds the temporary storage limit")
+    _evict_tts_cache()
+    return manifest
+
+
+def _atomic_audio_write(
+    path: Path,
+    audio: np.ndarray,
+    sample_rate: int,
+    audio_format: str,
+    subtype: str,
+) -> None:
+    confined_path = _confined_cache_path(path)
+    confined_path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = _confined_cache_path(
+        confined_path.with_name(f".{confined_path.name}.{threading.get_ident()}.tmp")
+    )
+    try:
+        sf.write(
+            str(temporary), audio, sample_rate, format=audio_format, subtype=subtype
+        )
+        temporary.replace(confined_path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
 def _chunks_dir(type_: str, slug: str, content_hash: str) -> Path:
     return _confined_cache_path(_cache_root(type_, slug, content_hash) / "chunks")
 
@@ -447,6 +522,76 @@ def _cleanup_cache_versions() -> None:
             _safe_remove(child, cache_base)
 
 
+def _cache_entry_size(path: Path) -> int:
+    total = 0
+    for parent, directories, files in os.walk(path, followlinks=False):
+        parent_path = Path(parent)
+        directories[:] = [
+            name for name in directories if not (parent_path / name).is_symlink()
+        ]
+        for name in files:
+            child = parent_path / name
+            if child.is_symlink():
+                continue
+            try:
+                total += child.stat().st_size
+            except OSError:
+                continue
+    return total
+
+
+def _evict_tts_cache() -> None:
+    """Bound temporary audio storage by evicting least-recently-used entries."""
+    version_root = _version_root()
+    if not version_root.is_dir():
+        return
+    with state_lock:
+        protected = {
+            (key.split(":", 1)[0], key.split(":", 1)[1], active[0])
+            for key, active in active_locks.items()
+            if ":" in key and time.time() - active[1] <= LOCK_TIMEOUT
+        }
+    entries: list[tuple[int, int, Path, tuple[str, str, str]]] = []
+    total_size = 0
+    for type_ in VALID_TYPES:
+        type_root = version_root / type_
+        if not type_root.is_dir() or type_root.is_symlink():
+            continue
+        for slug_root in type_root.iterdir():
+            if not slug_root.is_dir() or slug_root.is_symlink() or not SLUG_RE.fullmatch(slug_root.name):
+                continue
+            for entry in slug_root.iterdir():
+                if not entry.is_dir() or entry.is_symlink() or not CONTENT_HASH_RE.fullmatch(entry.name):
+                    continue
+                key = (type_, slug_root.name, entry.name)
+                size = _cache_entry_size(entry)
+                total_size += size
+                try:
+                    accessed = entry.stat().st_atime_ns
+                except OSError:
+                    accessed = 0
+                entries.append((accessed, size, entry, key))
+
+    if total_size <= MAX_TTS_CACHE_BYTES:
+        return
+    for _, size, path, key in sorted(entries, key=lambda item: item[0]):
+        if key in protected:
+            continue
+        _safe_remove(path, path.parent)
+        total_size -= size
+        if total_size <= MAX_TTS_CACHE_BYTES:
+            break
+
+
+def _touch_cache_entry(type_: str, slug: str, content_hash: str) -> None:
+    try:
+        root = _cache_root(type_, slug, content_hash)
+        if root.is_dir():
+            os.utime(root, None)
+    except (OSError, ValueError):
+        return
+
+
 def _delete_stale_hashes(type_: str, slug: str, content_hash: str) -> None:
     slug_root = _slug_root(type_, slug)
     if not slug_root.is_dir():
@@ -520,6 +665,12 @@ def _normalize_status(payload: dict[str, Any], content_hash: str) -> dict[str, A
         "cache_version": CACHE_VERSION,
         "content_hash": content_hash,
     }
+    package_hash = payload.get("package_hash")
+    if isinstance(package_hash, str) and CONTENT_HASH_RE.fullmatch(package_hash):
+        normalized["package_hash"] = package_hash
+    audio_source = payload.get("audio_source")
+    if audio_source in {"generated", "prerecorded"}:
+        normalized["audio_source"] = audio_source
     error = payload.get("error")
     if isinstance(error, str) and error:
         normalized["error"] = error
@@ -569,14 +720,31 @@ def _chunk_file_count(type_: str, slug: str, content_hash: str) -> int:
     return sum(1 for _ in chunk_dir.glob("*.wav"))
 
 
+def _manifest_chunk_count(manifest: dict[str, Any] | None) -> int:
+    chunks = (manifest or {}).get("chunks")
+    return len(chunks) if isinstance(chunks, list) else 0
+
+
 def _current_status(type_: str, slug: str, content_hash: str) -> dict[str, Any]:
     status = _read_status(type_, slug, content_hash)
-    cache_exists = _cache_path(type_, slug, content_hash).exists()
+    manifest = _read_json(_manifest_path(type_, slug, content_hash))
+    audio_path = _audio_path_from_manifest(type_, slug, content_hash, manifest)
+    cache_exists = audio_path.exists()
+    manifest_package_hash = (manifest or {}).get("package_hash")
+    cache_finalized = (
+        cache_exists
+        and (manifest or {}).get("content_hash") == content_hash
+        and isinstance(manifest_package_hash, str)
+        and CONTENT_HASH_RE.fullmatch(manifest_package_hash) is not None
+        and manifest_package_hash == _calculate_package_hash(manifest or {})
+    )
     locked = _is_locked(type_, slug, content_hash)
 
     if status is None:
-        if cache_exists:
-            total = _chunk_file_count(type_, slug, content_hash)
+        if cache_finalized:
+            total = _manifest_chunk_count(manifest) or _chunk_file_count(
+                type_, slug, content_hash
+            )
             status = _write_status(
                 type_,
                 slug,
@@ -586,6 +754,8 @@ def _current_status(type_: str, slug: str, content_hash: str) -> dict[str, Any]:
                     "generated_chunks": total,
                     "total_chunks": total,
                     "playable": True,
+                    "package_hash": manifest_package_hash,
+                    "audio_source": (manifest or {}).get("source"),
                 },
             )
             return _with_manifest(type_, slug, content_hash, status)
@@ -601,9 +771,10 @@ def _current_status(type_: str, slug: str, content_hash: str) -> dict[str, Any]:
             )
         return _default_status(content_hash)
 
-    if cache_exists and status["status"] != "ready":
+    if cache_finalized and status["status"] != "ready":
         total = int(
             status.get("total_chunks", 0)
+            or _manifest_chunk_count(manifest)
             or _chunk_file_count(type_, slug, content_hash)
         )
         status = _write_status(
@@ -628,133 +799,20 @@ def _current_status(type_: str, slug: str, content_hash: str) -> dict[str, Any]:
             },
             content_hash,
         )
-    elif status["status"] == "ready" and not cache_exists:
+    elif status["status"] == "ready" and (
+        not cache_finalized
+        or not status.get("package_hash")
+        or status.get("package_hash") != manifest_package_hash
+    ):
         status = _default_status(content_hash)
 
+    if cache_exists:
+        _touch_cache_entry(type_, slug, content_hash)
     return _with_manifest(type_, slug, content_hash, status)
 
 
-def _split_long_range(text: str, start: int, end: int) -> list[tuple[int, int]]:
-    ranges: list[tuple[int, int]] = []
-    cursor = start
-    while cursor < end:
-        proposed_end = min(cursor + MAX_CHUNK_CHARS, end)
-        if proposed_end < end:
-            boundary = text.rfind(" ", cursor, proposed_end + 1)
-            if boundary > cursor:
-                proposed_end = boundary
-        while cursor < proposed_end and text[cursor] == " ":
-            cursor += 1
-        while proposed_end > cursor and text[proposed_end - 1] == " ":
-            proposed_end -= 1
-        if proposed_end <= cursor:
-            proposed_end = min(cursor + MAX_CHUNK_CHARS, end)
-        ranges.append((cursor, proposed_end))
-        cursor = proposed_end
-        while cursor < end and text[cursor] == " ":
-            cursor += 1
-    return ranges
-
-
 def _statement_ranges(document: SpeechDocument) -> list[dict[str, Any]]:
-    statements: list[dict[str, Any]] = []
-    offsets = Utf16OffsetMap(document.text)
-    for paragraph_index, paragraph in enumerate(document.paragraphs):
-        paragraph_start = offsets.to_codepoint(paragraph.start)
-        paragraph_end = offsets.to_codepoint(paragraph.end)
-        if paragraph_start is None or paragraph_end is None:
-            raise ValueError("Validated document offsets must align to code-point boundaries")
-        paragraph_text = document.text[paragraph_start:paragraph_end]
-        relative_start = 0
-        boundaries = list(re.finditer(r"[.!?](?:[\"')\]]*)\s+", paragraph_text))
-        relative_ranges: list[tuple[int, int]] = []
-        for boundary in boundaries:
-            sentence_end = len(boundary.group(0).rstrip()) + boundary.start()
-            relative_ranges.append((relative_start, sentence_end))
-            relative_start = boundary.end()
-        relative_ranges.append((relative_start, len(paragraph_text)))
-
-        for relative_range in relative_ranges:
-            start = paragraph_start + relative_range[0]
-            end = paragraph_start + relative_range[1]
-            while start < end and document.text[start] == " ":
-                start += 1
-            while end > start and document.text[end - 1] == " ":
-                end -= 1
-            if start >= end:
-                continue
-            sentence_text = document.text[start:end]
-            if "!" in sentence_text:
-                contour = "emphatic"
-            elif "?" in sentence_text:
-                contour = "question"
-            else:
-                contour = "statement"
-            utf16_start = offsets.to_utf16(start)
-            utf16_end = offsets.to_utf16(end)
-            cuts = {start, end}
-            relevant_spans: list[tuple[int, int, SpeechLanguageSpan]] = []
-            for span in document.language_spans:
-                if span.start >= utf16_end or span.end <= utf16_start:
-                    continue
-                span_start = offsets.to_codepoint(span.start)
-                span_end = offsets.to_codepoint(span.end)
-                if span_start is None or span_end is None:
-                    raise ValueError("Validated language span offsets must align to code-point boundaries")
-                span_start = max(start, span_start)
-                span_end = min(end, span_end)
-                if span_start < span_end:
-                    cuts.update((span_start, span_end))
-                    relevant_spans.append((span_start, span_end, span))
-
-            ordered_cuts = sorted(cuts)
-            for segment_start, segment_end in zip(ordered_cuts, ordered_cuts[1:]):
-                while segment_start < segment_end and document.text[segment_start] == " ":
-                    segment_start += 1
-                while segment_end > segment_start and document.text[segment_end - 1] == " ":
-                    segment_end -= 1
-                if segment_start >= segment_end:
-                    continue
-                active_span = next(
-                    (
-                        span
-                        for span_start, span_end, span in relevant_spans
-                        if span_start <= segment_start and segment_end <= span_end
-                    ),
-                    None,
-                )
-                segment_text = document.text[segment_start:segment_end]
-                if not re.search(r"\w", segment_text, flags=re.UNICODE):
-                    continue
-                bounded_ranges = _split_long_range(
-                    document.text, segment_start, segment_end
-                )
-                active_span_end = (
-                    offsets.to_codepoint(active_span.end) if active_span else None
-                )
-                for bounded_start, bounded_end in bounded_ranges:
-                    speech_text = document.text[bounded_start:bounded_end]
-                    if (
-                        active_span_end == bounded_end
-                        and bounded_end < end
-                        and bounded_end == segment_end
-                    ):
-                        suffix = document.text[bounded_end:end]
-                        if re.fullmatch(r"[.!?]+[\"')\]]*", suffix):
-                            speech_text += suffix
-                    statements.append(
-                        {
-                            "start": bounded_start,
-                            "end": bounded_end,
-                            "speech_text": speech_text,
-                            "paragraph": paragraph_index,
-                            "kind": paragraph.kind,
-                            "language": active_span.language if active_span else None,
-                            "understood": active_span.understood if active_span else False,
-                            "contour": contour,
-                        }
-                    )
-    return statements
+    return _narration_statement_ranges(document.model_dump(), MAX_CHUNK_CHARS)
 
 
 def _chunk_plans(statements: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -796,6 +854,13 @@ def _initial_manifest(
         "paragraphs": [paragraph.model_dump() for paragraph in document.paragraphs],
         "paragraph_gap_ms": PARAGRAPH_GAP_MS,
         "duration_ms": 0,
+        "source": "generated",
+        "audio_file": "audio.wav",
+        "audio_media_type": "audio/wav",
+        "sample_rate": SAMPLE_RATE,
+        "channels": 2,
+        "subtype": "PCM_16",
+        "non_speech_intervals": [],
         "chunks": [
             {
                 "index": plan["index"],
@@ -809,9 +874,275 @@ def _initial_manifest(
     }
 
 
+def _expected_narration_statements(
+    document: SpeechDocument, statements: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    offsets = Utf16OffsetMap(document.text)
+    expected: list[dict[str, Any]] = []
+    for index, statement in enumerate(statements):
+        text = document.text[statement["start"] : statement["end"]]
+        previous_text = (
+            document.text[statements[index - 1]["start"] : statements[index - 1]["end"]]
+            if index > 0
+            else ""
+        )
+        next_text = (
+            document.text[statements[index + 1]["start"] : statements[index + 1]["end"]]
+            if index + 1 < len(statements)
+            else ""
+        )
+        expected.append(
+            {
+                "start": offsets.to_utf16(statement["start"]),
+                "end": offsets.to_utf16(statement["end"]),
+                "paragraph": int(statement["paragraph"]),
+                "kind": statement["kind"],
+                "language": statement.get("language"),
+                "understood": bool(statement.get("understood", False)),
+                "text": text,
+                "context_before_hash": hashlib.sha256(previous_text.encode("utf-8")).hexdigest()
+                if previous_text
+                else None,
+                "context_after_hash": hashlib.sha256(next_text.encode("utf-8")).hexdigest()
+                if next_text
+                else None,
+            }
+        )
+    return expected
+
+
+def _narration_package_path(type_: str, slug: str) -> Path:
+    root = BLOG_AUDIO_ROOT if type_ == "blog" else LORE_AUDIO_ROOT
+    return root / slug
+
+
+def _discover_narration_package(
+    type_: str,
+    slug: str,
+    document: SpeechDocument,
+    content_hash: str,
+    statements: list[dict[str, Any]],
+) -> tuple[NarrationPackage | None, dict[str, Any] | None]:
+    package_path = _narration_package_path(type_, slug)
+    if not package_path.exists() and not package_path.is_symlink():
+        return None, None
+    try:
+        if package_path.is_symlink():
+            raise NarrationValidationError(["Narration package directory cannot be a symlink"])
+        package = validate_narration_package(
+            package_path,
+            content_hash,
+            _expected_narration_statements(document, statements),
+        )
+        return package, None
+    except (NarrationValidationError, OSError, ValueError) as error:
+        errors = error.errors if isinstance(error, NarrationValidationError) else [str(error)]
+        return None, {"valid": False, "errors": errors}
+
+
+def _append_non_speech(
+    intervals: list[dict[str, Any]], start_sample: int, end_sample: int, sample_rate: int, kind: str
+) -> None:
+    if end_sample <= start_sample:
+        return
+    intervals.append(
+        {
+            "start_ms": round(start_sample * 1000 / sample_rate, 3),
+            "end_ms": round(end_sample * 1000 / sample_rate, 3),
+            "kind": kind,
+        }
+    )
+
+
+def _assemble_prerecorded_worker(
+    type_: str,
+    slug: str,
+    content_hash: str,
+    document: SpeechDocument,
+    package: NarrationPackage,
+) -> None:
+    status_key = _status_key(type_, slug, content_hash)
+    try:
+        assembled = np.zeros((0, package.channels), dtype=np.int32)
+        statement_timings: dict[int, dict[str, int]] = {}
+        interval_rows: list[tuple[int, int, str, int | None]] = []
+        prior_segment: NarrationSegment | None = None
+        prior_timing_key: tuple[str, int] | None = None
+
+        for segment in package.segments:
+            data, sample_rate = sf.read(
+                str(segment.path), dtype="int32", always_2d=True
+            )
+            if int(sample_rate) != package.sample_rate or data.shape[1] != package.channels:
+                raise ValueError(f"Audio format changed while reading {segment.path.name}")
+            overlap_samples = 0
+            if prior_segment is not None:
+                overlap_samples = round(
+                    package.sample_rate
+                    * int(prior_segment.entry.get("transition_after_ms", 0))
+                    / 1000
+                )
+                if overlap_samples > min(prior_segment.frames, len(data)):
+                    raise ValueError(
+                        f"Transition after {prior_segment.path.name} exceeds an adjacent recording"
+                    )
+            if overlap_samples:
+                transition_start = len(assembled) - overlap_samples
+                if prior_timing_key is not None:
+                    kind, key = prior_timing_key
+                    if kind == "statement":
+                        statement_timings[key]["end"] = transition_start
+                    else:
+                        for interval_index in range(len(interval_rows) - 1, -1, -1):
+                            row = interval_rows[interval_index]
+                            if row[3] == key:
+                                interval_rows[interval_index] = (
+                                    row[0],
+                                    transition_start,
+                                    row[2],
+                                    row[3],
+                                )
+                                break
+                fade = np.linspace(0.0, 1.0, overlap_samples, dtype=np.float64)[:, None]
+                mixed = np.rint(
+                    assembled[-overlap_samples:].astype(np.float64) * (1.0 - fade)
+                    + data[:overlap_samples].astype(np.float64) * fade
+                ).astype(np.int32)
+                assembled = np.concatenate((assembled[:-overlap_samples], mixed, data[overlap_samples:]))
+                segment_start = transition_start
+            else:
+                segment_start = len(assembled)
+                assembled = np.concatenate((assembled, data))
+            segment_end = segment_start + len(data)
+
+            statement_order = segment.entry.get("statement_order")
+            if isinstance(statement_order, int):
+                statement_timings[statement_order] = {
+                    "start": segment_start,
+                    "end": segment_end,
+                }
+                prior_timing_key = ("statement", statement_order)
+            else:
+                interval_kind = str(segment.entry["kind"])
+                interval_rows.append((segment_start, segment_end, interval_kind, segment.entry.get("order")))
+                prior_timing_key = ("interlude", int(segment.entry["order"]))
+
+            pause_ms = int(segment.entry.get("pause_after_ms", 0))
+            if pause_ms:
+                pause_start = len(assembled)
+                pause_samples = round(package.sample_rate * pause_ms / 1000)
+                assembled = np.concatenate(
+                    (assembled, np.zeros((pause_samples, package.channels), dtype=np.int32))
+                )
+                interval_rows.append((pause_start, len(assembled), "pause", None))
+            prior_segment = segment
+
+        offsets = Utf16OffsetMap(document.text)
+        source_statements = _statement_ranges(document)
+        timed_statements = []
+        for index, statement in enumerate(source_statements, start=1):
+            timing = statement_timings.get(index)
+            if timing is None or timing["end"] < timing["start"]:
+                raise ValueError(f"Statement {index} is missing valid audio timing")
+            timed_statements.append(
+                {
+                    "start": offsets.to_utf16(statement["start"]),
+                    "end": offsets.to_utf16(statement["end"]),
+                    "paragraph": statement["paragraph"],
+                    "chunk": 0,
+                    "start_ms": round(timing["start"] * 1000 / package.sample_rate, 3),
+                    "end_ms": round(timing["end"] * 1000 / package.sample_rate, 3),
+                    **(
+                        {
+                            "language": statement["language"],
+                            "understood": statement["understood"],
+                        }
+                        if statement.get("language")
+                        else {}
+                    ),
+                }
+            )
+
+        non_speech_intervals: list[dict[str, Any]] = []
+        for start, end, kind, _ in interval_rows:
+            _append_non_speech(non_speech_intervals, start, end, package.sample_rate, kind)
+        non_speech_intervals.sort(key=lambda interval: (interval["start_ms"], interval["end_ms"]))
+
+        cache_root = _cache_root(type_, slug, content_hash)
+        cache_root.mkdir(parents=True, exist_ok=True)
+        manifest: dict[str, Any] = {
+            "cache_version": CACHE_VERSION,
+            "content_hash": content_hash,
+            "offset_unit": OFFSET_UNIT,
+            "text_length": offsets.utf16_length,
+            "paragraphs": [paragraph.model_dump() for paragraph in document.paragraphs],
+            "paragraph_gap_ms": 0,
+            "duration_ms": round(len(assembled) * 1000 / package.sample_rate, 3),
+            "source": "prerecorded",
+            "source_fingerprint": package.source_fingerprint,
+            "source_document_hash": package.manifest.get("document_hash"),
+            "audio_file": "audio.flac",
+            "audio_media_type": "audio/flac",
+            "sample_rate": package.sample_rate,
+            "channels": package.channels,
+            "subtype": package.subtype,
+            "chunks": [
+                {
+                    "index": 0,
+                    "start": 0,
+                    "end": offsets.utf16_length,
+                    "generated": True,
+                    "start_ms": 0,
+                    "end_ms": round(len(assembled) * 1000 / package.sample_rate, 3),
+                }
+            ],
+            "statements": timed_statements,
+            "non_speech_intervals": non_speech_intervals,
+        }
+        _atomic_audio_write(
+            _audio_path_from_manifest(type_, slug, content_hash, manifest),
+            assembled,
+            package.sample_rate,
+            "FLAC",
+            package.subtype,
+        )
+        manifest = _finalize_manifest(type_, slug, content_hash, manifest)
+        _write_status(
+            type_,
+            slug,
+            content_hash,
+            {
+                "status": "ready",
+                "generated_chunks": 1,
+                "total_chunks": 1,
+                "playable": True,
+                "package_hash": manifest["package_hash"],
+                "audio_source": "prerecorded",
+            },
+        )
+    except Exception as error:
+        _reset_outputs(type_, slug, content_hash)
+        _write_status(
+            type_,
+            slug,
+            content_hash,
+            {
+                "status": "not_generated",
+                "generated_chunks": 0,
+                "total_chunks": 0,
+                "playable": False,
+                "error": str(error),
+            },
+        )
+    finally:
+        _release_lock(type_, slug, content_hash)
+        _evict_tts_cache()
+        with state_lock:
+            generation_status.pop(status_key, None)
+
+
 def _synthesize_statement(text: str) -> np.ndarray:
-    if model is None or pipeline is None or voice_pack is None:
-        raise RuntimeError("TTS model is not initialized")
+    _ensure_model_loaded()
 
     parts: list[np.ndarray] = []
     for _, ps, _ in pipeline(
@@ -826,6 +1157,25 @@ def _synthesize_statement(text: str) -> np.ndarray:
     if not parts:
         return np.zeros(int(SAMPLE_RATE * EMPTY_AUDIO_SECONDS), dtype=np.float32)
     return np.concatenate(parts)
+
+
+def _ensure_model_loaded() -> None:
+    global model, pipeline, voice_pack
+    if model is not None and pipeline is not None and voice_pack is not None:
+        return
+    with model_load_lock:
+        if model is not None and pipeline is not None and voice_pack is not None:
+            return
+        model = KModel().to(MODEL_DEVICE).eval()
+        pipeline = KPipeline(
+            lang_code=KOKORO_LANGUAGE_CODE,
+            model=KOKORO_LOAD_MODEL,
+            trf=KOKORO_LOAD_TRANSFORMERS,
+            repo_id=KOKORO_REPO_ID,
+        )
+        for word, pronunciation in KOKORO_LEXICON_OVERRIDES.items():
+            pipeline.g2p.lexicon.golds[word] = pronunciation
+        voice_pack = pipeline.load_voice(VOICE)
 
 
 def _peak_normalize(
@@ -1183,16 +1533,18 @@ def _generate_chunks_worker(
                     previous_paragraph is not None
                     and paragraph_index != previous_paragraph
                 ):
+                    gap_start_sample = global_sample
                     gap = np.zeros((PARAGRAPH_GAP_SAMPLES, 2), dtype=np.float32)
                     chunk_parts.append(gap)
                     global_sample += len(gap)
-                    preceding = (
-                        generated_statements[-1]
-                        if generated_statements
-                        else manifest["statements"][-1]
-                    )
-                    preceding["end_ms"] = round(
-                        global_sample * 1000 / SAMPLE_RATE, 3
+                    manifest["non_speech_intervals"].append(
+                        {
+                            "start_ms": round(
+                                gap_start_sample * 1000 / SAMPLE_RATE, 3
+                            ),
+                            "end_ms": round(global_sample * 1000 / SAMPLE_RATE, 3),
+                            "kind": "pause",
+                        }
                     )
 
                 statement_text = statement.get("speech_text") or document.text[
@@ -1292,8 +1644,9 @@ def _generate_chunks_worker(
             )
         )
         cache = _cache_path(type_, slug, content_hash)
-        cache.parent.mkdir(parents=True, exist_ok=True)
-        sf.write(str(cache), full_audio, SAMPLE_RATE)
+        _atomic_audio_write(cache, full_audio, SAMPLE_RATE, "WAV", "PCM_16")
+        manifest = _read_json(_manifest_path(type_, slug, content_hash)) or manifest
+        manifest = _finalize_manifest(type_, slug, content_hash, manifest)
         _write_status(
             type_,
             slug,
@@ -1303,6 +1656,8 @@ def _generate_chunks_worker(
                 "generated_chunks": len(plans),
                 "total_chunks": len(plans),
                 "playable": True,
+                "package_hash": manifest["package_hash"],
+                "audio_source": "generated",
             },
         )
     except Exception as error:
@@ -1321,29 +1676,16 @@ def _generate_chunks_worker(
         )
     finally:
         _release_lock(type_, slug, content_hash)
+        _evict_tts_cache()
         with state_lock:
             generation_status.pop(status_key, None)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    global model, pipeline, voice_pack
-
     _cleanup_cache_versions()
     (_version_root() / "blog").mkdir(parents=True, exist_ok=True)
     (_version_root() / "lore").mkdir(parents=True, exist_ok=True)
-
-    model = KModel().to(MODEL_DEVICE).eval()
-    pipeline = KPipeline(
-        lang_code=KOKORO_LANGUAGE_CODE,
-        model=KOKORO_LOAD_MODEL,
-        trf=KOKORO_LOAD_TRANSFORMERS,
-        repo_id=KOKORO_REPO_ID,
-    )
-    for word, pronunciation in KOKORO_LEXICON_OVERRIDES.items():
-        pipeline.g2p.lexicon.golds[word] = pronunciation
-    voice_pack = pipeline.load_voice(VOICE)
-
     yield
     executor.shutdown(wait=False)
 
@@ -1351,35 +1693,85 @@ async def lifespan(app: FastAPI):
 app = FastAPI(lifespan=lifespan)
 
 
+@app.exception_handler(HTTPException)
+async def no_store_http_error(_: Request, error: HTTPException) -> JSONResponse:
+    headers = dict(error.headers or {})
+    headers["Cache-Control"] = "no-store"
+    return JSONResponse(
+        {"detail": error.detail}, status_code=error.status_code, headers=headers
+    )
+
+
 @app.post("/generate")
 async def generate(req: GenerateRequest):
     _validate_type_and_slug(req.type, req.slug)
     _validate_identity(req.content_hash, req.cache_version)
     _validate_document(req.document, req.content_hash)
-
-    cache = _cache_path(req.type, req.slug, req.content_hash)
-    if cache.exists():
-        return JSONResponse(
-            content=_current_status(req.type, req.slug, req.content_hash),
-            status_code=200,
-        )
-
-    if not _acquire_lock(req.type, req.slug, req.content_hash):
-        return JSONResponse(
-            content=_current_status(req.type, req.slug, req.content_hash),
-            status_code=409,
-        )
-
     statements = _statement_ranges(req.document)
     plans = _chunk_plans(statements)
     if not plans:
-        _release_lock(req.type, req.slug, req.content_hash)
         raise HTTPException(
             status_code=400, detail="No valid text chunks to synthesize"
         )
 
-    _delete_stale_hashes(req.type, req.slug, req.content_hash)
+    package, narration_validation = _discover_narration_package(
+        req.type, req.slug, req.document, req.content_hash, statements
+    )
+    current = _current_status(req.type, req.slug, req.content_hash)
+    current_manifest = _read_json(_manifest_path(req.type, req.slug, req.content_hash)) or {}
+    current_audio = _audio_path_from_manifest(
+        req.type, req.slug, req.content_hash, current_manifest
+    )
+    cache_matches_source = (
+        current["status"] == "ready"
+        and current_audio.is_file()
+        and (
+            package is not None
+            and current_manifest.get("source") == "prerecorded"
+            and current_manifest.get("source_fingerprint") == package.source_fingerprint
+            or package is None
+            and current_manifest.get("source") == "generated"
+        )
+    )
+    if cache_matches_source:
+        response = dict(current)
+        if narration_validation:
+            response["narration_validation"] = narration_validation
+        return JSONResponse(content=response, status_code=200)
+
+    if not _acquire_lock(req.type, req.slug, req.content_hash):
+        response = _current_status(req.type, req.slug, req.content_hash)
+        if narration_validation:
+            response["narration_validation"] = narration_validation
+        return JSONResponse(content=response, status_code=409)
+
     _reset_outputs(req.type, req.slug, req.content_hash)
+    if package is not None:
+        _write_status(
+            req.type,
+            req.slug,
+            req.content_hash,
+            {
+                "status": "generating",
+                "generated_chunks": 0,
+                "total_chunks": 1,
+                "playable": False,
+                "audio_source": "prerecorded",
+            },
+        )
+        executor.submit(
+            _assemble_prerecorded_worker,
+            req.type,
+            req.slug,
+            req.content_hash,
+            req.document,
+            package,
+        )
+        return JSONResponse(
+            content=_current_status(req.type, req.slug, req.content_hash),
+            status_code=202,
+        )
+
     manifest = _initial_manifest(req.document, req.content_hash, plans)
     _atomic_json_write(_manifest_path(req.type, req.slug, req.content_hash), manifest)
     _write_status(
@@ -1391,6 +1783,7 @@ async def generate(req: GenerateRequest):
             "generated_chunks": 0,
             "total_chunks": len(plans),
             "playable": False,
+            **({"narration_validation": narration_validation} if narration_validation else {}),
         },
     )
     executor.submit(
@@ -1401,16 +1794,25 @@ async def generate(req: GenerateRequest):
         req.document,
         plans,
     )
-    return JSONResponse(
-        content=_current_status(req.type, req.slug, req.content_hash), status_code=202
-    )
+    response = _current_status(req.type, req.slug, req.content_hash)
+    if narration_validation:
+        response["narration_validation"] = narration_validation
+    return JSONResponse(content=response, status_code=202)
 
 
 @app.get("/status")
-async def status(slug: str, type: str, content_hash: str, cache_version: str):
+async def status(
+    slug: str,
+    type: str,
+    content_hash: str | None = None,
+    cache_version: str | None = None,
+):
     _validate_type_and_slug(type, slug)
     _validate_identity(content_hash, cache_version)
-    return _current_status(type, slug, content_hash)
+    return JSONResponse(
+        _current_status(type, slug, content_hash),
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 @app.get("/chunk/{type_}/{slug}/{index}")
@@ -1418,8 +1820,8 @@ async def chunk(
     type_: str,
     slug: str,
     index: int,
-    content_hash: str,
-    cache_version: str,
+    content_hash: str | None = None,
+    cache_version: str | None = None,
 ):
     _validate_type_and_slug(type_, slug)
     _validate_identity(content_hash, cache_version)
@@ -1428,11 +1830,13 @@ async def chunk(
 
     chunk_file = _chunk_path(type_, slug, content_hash, index)
     if chunk_file.exists():
+        _touch_cache_entry(type_, slug, content_hash)
         return FileResponse(
             chunk_file,
             media_type="audio/wav",
             filename=f"{slug}-{content_hash[:12]}-{index:04d}.wav",
             content_disposition_type="inline",
+            headers={"Cache-Control": "no-store"},
         )
 
     current = _current_status(type_, slug, content_hash)
@@ -1441,21 +1845,77 @@ async def chunk(
     raise HTTPException(status_code=404, detail="Chunk not found")
 
 
+def _validate_package_hash(package_hash: str | None) -> None:
+    if not isinstance(package_hash, str) or not CONTENT_HASH_RE.fullmatch(package_hash):
+        raise HTTPException(status_code=400, detail="Invalid or missing package hash")
+
+
+def _load_finalized_package(
+    type_: str, slug: str, content_hash: str, package_hash: str
+) -> tuple[dict[str, Any], Path]:
+    manifest = _read_json(_manifest_path(type_, slug, content_hash))
+    if manifest is None:
+        raise HTTPException(status_code=404, detail="Playback manifest not found")
+    try:
+        audio_path = _audio_path_from_manifest(type_, slug, content_hash, manifest)
+    except ValueError as error:
+        raise HTTPException(status_code=409, detail="Playback manifest has an invalid audio path") from error
+    if not audio_path.is_file():
+        raise HTTPException(status_code=404, detail="Audio not found")
+    if manifest.get("cache_version") != CACHE_VERSION:
+        raise HTTPException(status_code=409, detail="TTS cache version mismatch")
+    if manifest.get("content_hash") != content_hash:
+        raise HTTPException(status_code=409, detail="Speech document fingerprint mismatch")
+    try:
+        actual_audio_hash = _sha256_file(audio_path)
+    except OSError as error:
+        raise HTTPException(status_code=404, detail="Audio not found") from error
+    if manifest.get("audio_sha256") != actual_audio_hash:
+        raise HTTPException(status_code=409, detail="Finalized audio fingerprint mismatch")
+    actual_package_hash = _calculate_package_hash(manifest)
+    if manifest.get("package_hash") != actual_package_hash or package_hash != actual_package_hash:
+        raise HTTPException(status_code=409, detail="Playback package fingerprint mismatch")
+    return manifest, audio_path
+
+
 @app.get("/audio/{type_}/{slug}")
 async def audio(
     type_: str,
     slug: str,
-    content_hash: str,
-    cache_version: str,
+    content_hash: str | None = None,
+    cache_version: str | None = None,
+    package_hash: str | None = None,
 ):
     _validate_type_and_slug(type_, slug)
     _validate_identity(content_hash, cache_version)
-    cache = _cache_path(type_, slug, content_hash)
-    if not cache.exists():
-        raise HTTPException(status_code=404, detail="Audio not found")
+    _validate_package_hash(package_hash)
+    manifest, cache = _load_finalized_package(type_, slug, content_hash, package_hash)
+    _touch_cache_entry(type_, slug, content_hash)
+    extension = "flac" if manifest.get("audio_file") == "audio.flac" else "wav"
     return RangeFileResponse(
         cache,
-        media_type="audio/wav",
-        filename=f"{slug}-{content_hash[:12]}.wav",
+        media_type=manifest.get("audio_media_type", "audio/wav"),
+        filename=f"{slug}-{package_hash[:12]}.{extension}",
         content_disposition_type="inline",
+        headers={"Cache-Control": "public, max-age=31536000, immutable"},
     )
+
+
+@app.get("/manifest/{type_}/{slug}")
+async def playback_manifest(
+    type_: str,
+    slug: str,
+    content_hash: str | None = None,
+    cache_version: str | None = None,
+    package_hash: str | None = None,
+):
+    _validate_type_and_slug(type_, slug)
+    _validate_identity(content_hash, cache_version)
+    _validate_package_hash(package_hash)
+    manifest, _ = _load_finalized_package(type_, slug, content_hash, package_hash)
+    _touch_cache_entry(type_, slug, content_hash)
+    return JSONResponse(
+        manifest,
+        headers={"Cache-Control": "public, max-age=31536000, immutable"},
+    )
+

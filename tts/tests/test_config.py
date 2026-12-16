@@ -9,8 +9,8 @@ class TtsConfigTest(unittest.TestCase):
         self.assertEqual(config.VOICE, "af_heart,af_bella")
         self.assertEqual(config.SAMPLE_RATE, 24000)
         self.assertEqual(config.TTS_DIR, Path("/tmp/tts"))
-        self.assertEqual(config.CACHE_VERSION, "1-6")
-        self.assertEqual(config.CACHE_DIRNAME, "cache-v1-6")
+        self.assertEqual(config.CACHE_VERSION, "1-7")
+        self.assertEqual(config.CACHE_DIRNAME, "cache-v1-7")
         self.assertEqual(config.PARAGRAPH_GAP_MS, 500)
         self.assertEqual(config.MAX_WORKERS, 1)
         self.assertEqual(config.MODEL_DEVICE, "cpu")
@@ -31,3 +31,4 @@ class TtsConfigTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

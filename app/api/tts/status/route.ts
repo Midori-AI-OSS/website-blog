@@ -16,14 +16,14 @@ export async function GET(request: NextRequest) {
     if (!slug || !type) {
       return NextResponse.json(
         { error: 'Missing required query params: slug, type' },
-        { status: 400 },
+        { status: 400, headers: { 'Cache-Control': 'no-store' } },
       );
     }
 
     if (!isValidTtsIdentity(contentHash, cacheVersion)) {
       return NextResponse.json(
         { error: 'Invalid TTS content hash or cache version' },
-        { status: 400 },
+        { status: 400, headers: { 'Cache-Control': 'no-store' } },
       );
     }
 
@@ -55,7 +55,8 @@ export async function GET(request: NextRequest) {
         error: 'TTS service unavailable',
         detail: message,
       },
-      { status: 502 },
+      { status: 502, headers: { 'Cache-Control': 'no-store' } },
     );
   }
 }
+

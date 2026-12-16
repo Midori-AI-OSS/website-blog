@@ -27,21 +27,21 @@ export async function POST(request: NextRequest) {
     ) {
       return NextResponse.json(
         { error: 'Missing required fields: document, slug, type' },
-        { status: 400 },
+        { status: 400, headers: { 'Cache-Control': 'no-store' } },
       );
     }
 
     if (!['blog', 'lore'].includes(type)) {
       return NextResponse.json(
         { error: 'Invalid type, must be "blog" or "lore"' },
-        { status: 400 },
+        { status: 400, headers: { 'Cache-Control': 'no-store' } },
       );
     }
 
     if (!isValidTtsIdentity(content_hash, cache_version)) {
       return NextResponse.json(
         { error: 'Invalid TTS content hash or cache version' },
-        { status: 400 },
+        { status: 400, headers: { 'Cache-Control': 'no-store' } },
       );
     }
     if (
@@ -50,7 +50,7 @@ export async function POST(request: NextRequest) {
     ) {
       return NextResponse.json(
         { error: 'TTS request URL identity does not match its body' },
-        { status: 409 },
+        { status: 409, headers: { 'Cache-Control': 'no-store' } },
       );
     }
 
@@ -75,7 +75,8 @@ export async function POST(request: NextRequest) {
     const message = error instanceof Error ? error.message : 'Unknown upstream error';
     return NextResponse.json(
       { error: 'TTS service unavailable', detail: message },
-      { status: 502 },
+      { status: 502, headers: { 'Cache-Control': 'no-store' } },
     );
   }
 }
+

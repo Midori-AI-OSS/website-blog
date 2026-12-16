@@ -296,10 +296,14 @@ class TtsServerTest(unittest.TestCase):
         self.assertEqual(rate, SAMPLE_RATE)
         self.assertEqual(manifest["paragraph_gap_ms"], PARAGRAPH_GAP_MS)
         self.assertEqual(manifest["statements"][0]["start_ms"], 0)
-        self.assertEqual(manifest["statements"][0]["end_ms"], 600)
+        self.assertEqual(manifest["statements"][0]["end_ms"], 100)
         self.assertEqual(manifest["statements"][1]["start_ms"], 600)
         self.assertEqual(manifest["statements"][1]["end_ms"], expected_end_ms)
         self.assertEqual(manifest["duration_ms"], expected_end_ms)
+        self.assertEqual(
+            manifest["non_speech_intervals"],
+            [{"start_ms": 100, "end_ms": 600, "kind": "pause"}],
+        )
         self.assertEqual(
             len(audio),
             SAMPLE_RATE // 10 + SAMPLE_RATE // 2 + expected_layerone.size,
@@ -352,15 +356,19 @@ class TtsServerTest(unittest.TestCase):
         self.assertEqual(len(stmts), 3)
         self.assertEqual(stmts[0]["start_ms"], 0)
         # Statement 0 is the only prose statement in paragraph 0 (100 ms audio).
-        # Gap before paragraph 1 extends statement 0 to 600 ms.
-        self.assertEqual(stmts[0]["end_ms"], 600)
+        # Paragraph pauses are explicit non-speech intervals, not highlighted text.
+        self.assertEqual(stmts[0]["end_ms"], 100)
         # Statement 1 (layerone, paragraph 1) starts after the gap.
         self.assertEqual(stmts[1]["start_ms"], 600)
-        # Gap before paragraph 2 extends statement 1's end_ms.
-        # Layer‑one audio is longer than raw 100 ms due to the glitch effect.
-        gap_before_p2_ms = stmts[2]["start_ms"] - stmts[1]["start_ms"]
-        self.assertGreater(gap_before_p2_ms, 0)
-        self.assertEqual(stmts[1]["end_ms"], stmts[2]["start_ms"])
+        # The pause after statement 1 does not retain its highlight.
+        self.assertLess(stmts[1]["end_ms"], stmts[2]["start_ms"])
+        self.assertTrue(
+            any(
+                interval["start_ms"] == stmts[1]["end_ms"]
+                and interval["end_ms"] == stmts[2]["start_ms"]
+                for interval in manifest["non_speech_intervals"]
+            )
+        )
         # Statement 2 starts at the end of the extended layer‑one block.
         self.assertEqual(stmts[2]["start_ms"], manifest["duration_ms"] - 100)
 
@@ -598,8 +606,8 @@ class TtsServerTest(unittest.TestCase):
             )
 
     def test_cache_version_is_explicit(self):
-        self.assertEqual(CACHE_VERSION, "1-6")
-        self.assertEqual(CACHE_DIRNAME, "cache-v1-6")
+        self.assertEqual(CACHE_VERSION, "1-7")
+        self.assertEqual(CACHE_DIRNAME, "cache-v1-7")
 
     def test_audio_range_responses_include_range_contract_headers(self):
         content_hash = "a" * 64
@@ -609,11 +617,24 @@ class TtsServerTest(unittest.TestCase):
                 audio_path = server._cache_path("blog", "range-post", content_hash)
                 audio_path.parent.mkdir(parents=True)
                 audio_path.write_bytes(b"0123456789")
+                manifest = server._finalize_manifest(
+                    "blog",
+                    "range-post",
+                    content_hash,
+                    {
+                        "cache_version": CACHE_VERSION,
+                        "content_hash": content_hash,
+                        "source": "generated",
+                        "audio_file": "audio.wav",
+                        "audio_media_type": "audio/wav",
+                    },
+                )
 
                 client = TestClient(server.app)
                 request_params = {
                     "content_hash": content_hash,
                     "cache_version": CACHE_VERSION,
+                    "package_hash": manifest["package_hash"],
                 }
 
                 partial = client.get(
@@ -630,11 +651,16 @@ class TtsServerTest(unittest.TestCase):
         self.assertEqual(partial.status_code, 206)
         self.assertEqual(partial.headers["accept-ranges"], "bytes")
         self.assertEqual(partial.headers["content-range"], "bytes 0-2/10")
+        self.assertEqual(
+            partial.headers["cache-control"], "public, max-age=31536000, immutable"
+        )
         self.assertEqual(partial.content, b"012")
         self.assertEqual(unsatisfiable.status_code, 416)
         self.assertEqual(unsatisfiable.headers["accept-ranges"], "bytes")
         self.assertEqual(unsatisfiable.headers["content-range"], "bytes */10")
+        self.assertEqual(unsatisfiable.headers["cache-control"], "no-store")
 
 
 if __name__ == "__main__":
     unittest.main()
+
