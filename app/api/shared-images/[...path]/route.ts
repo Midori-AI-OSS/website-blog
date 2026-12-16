@@ -1,13 +1,10 @@
 /**
  * Serves fingerprinted images from public/shared/<owner>/.
- * Cache freshness follows the oldest matching Blog or Lore owner post date.
  */
 
 import { join } from 'node:path';
 import { type NextRequest, NextResponse } from 'next/server';
-import { getSharedImageCacheSeconds } from '@/lib/content/imageCachePolicy';
 import { serveFingerprintedImage } from '@/lib/content/imageResponse.server';
-import { getSharedImageOwnerDateIndex } from '@/lib/content/sharedImageOwnerDateIndex.server';
 
 const SHARED_IMAGES_DIR = join(process.cwd(), 'public/shared');
 
@@ -51,15 +48,11 @@ export async function GET(
 
   try {
     const relativePath = path.join('/');
-    const ownerDates = await getSharedImageOwnerDateIndex();
-    const cacheTtlSeconds = getSharedImageCacheSeconds(path, ownerDates);
     return await serveFingerprintedImage({
       filepath: join(SHARED_IMAGES_DIR, ...path),
       cachePath: `shared/${relativePath}`,
       contentType: getContentType(filename),
-      cacheTtlSeconds,
-      hasVersion: request.nextUrl.searchParams.has('v'),
-      requestedVersion: request.nextUrl.searchParams.get('v'),
+      requestedVersions: request.nextUrl.searchParams.getAll('v'),
     });
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : 'Unknown error';

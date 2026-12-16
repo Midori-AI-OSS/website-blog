@@ -162,7 +162,7 @@ export const blogTtsTestPost = makePostVariant(
 
 const blogImageTokenTestContent = `# Blog Image Tokens
 
-This hidden Blog example shows that image tokens can load an existing Lore image or an image stored in an owner-shared folder. A missing Blog token image uses the placeholder.
+This hidden Blog example shows that local image URLs use SHA-256 content fingerprints and immutable one-year caching. Editing an image gives it a new URL. Image tokens can load an existing Lore image or an image stored in an owner-shared folder. A missing token image renders the fingerprinted Blog cover fallback; this fixture uses the placeholder as its cover.
 
 ## Existing Lore image
 
@@ -173,6 +173,8 @@ This hidden Blog example shows that image tokens can load an existing Lore image
 {{image: /shared/the-story-luna-midori/01-veiled-crossing-first-shift.webp}}
 
 ## Missing image fallback
+
+This token points to a file that is not present. It should display the fingerprinted placeholder image rather than literal token text.
 
 {{image: /shared/the-story-luna-midori/missing-example.webp}}
 `;
@@ -307,11 +309,17 @@ export const loreMarkdownTestPost = makePostVariant(
 
 const loreTokenTestContent = `# Lore Image and Species Card Tokens
 
-This story shows an embedded Lore image and species care cards.
+This story shows embedded Lore and shared-folder images, their SHA-256 content fingerprints and immutable one-year caching, a missing-image fallback to the fingerprinted story cover, and species care cards. Editing an image gives it a new URL.
 
 ## Lore image
 
 {{image: /lore/the-story-luna-midori/01-veiled-crossing-first-shift.png}}
+
+## Missing image fallback
+
+This token points to a missing Lore image. It should display the fingerprinted story cover rather than literal token text.
+
+{{image: /lore/missing-image-example-for-token-test.png}}
 
 ## Shared owner-folder image
 

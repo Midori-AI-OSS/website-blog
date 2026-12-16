@@ -1,19 +1,14 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { NextRequest } from 'next/server';
 import { imageByteCache } from '@/lib/content/imageByteCache.server';
-import { getSharedImageCacheSeconds } from '@/lib/content/imageCachePolicy';
 import {
   fingerprintImageSource,
   fingerprintPostImages,
   fingerprintPostImageTokenSource,
 } from '@/lib/content/imageFingerprint.server';
-import {
-  clearSharedImageOwnerDateIndexForTests,
-  getSharedImageOwnerDateIndex,
-} from '@/lib/content/sharedImageOwnerDateIndex.server';
 import { GET as getSharedImage } from './route';
 
 let fixtureDirectory = '';
@@ -28,12 +23,10 @@ beforeEach(async () => {
   imageBytes = Buffer.from('shared image test bytes');
   await writeFile(join(fixtureDirectory, 'sample.webp'), imageBytes);
   imageByteCache.clear();
-  clearSharedImageOwnerDateIndexForTests();
 });
 
 afterEach(async () => {
   if (fixtureDirectory) await rm(fixtureDirectory, { recursive: true, force: true });
-  clearSharedImageOwnerDateIndexForTests();
 });
 
 function makeRequest(path: string[], version?: string): NextRequest {
@@ -46,7 +39,7 @@ function makeParams(path: string[]) {
 }
 
 describe('shared image route', () => {
-  test('fingerprints and serves an owner-folder image with the short fallback policy', async () => {
+  test('fingerprints and serves an owner-folder image with the immutable one-year policy', async () => {
     const fingerprint = createHash('sha256').update(imageBytes).digest('hex');
     const source = `/shared/${owner}/sample.webp`;
     const genericSource = await fingerprintImageSource(source);
@@ -60,7 +53,7 @@ describe('shared image route', () => {
     expect(fingerprintedSource).toBe(`${source}?v=${fingerprint}`);
     expect(response.status).toBe(200);
     expect(response.headers.get('Content-Type')).toBe('image/webp');
-    expect(response.headers.get('Cache-Control')).toBe('public, max-age=60, immutable');
+    expect(response.headers.get('Cache-Control')).toBe('public, max-age=31536000, immutable');
     expect(Buffer.from(await response.arrayBuffer())).toEqual(imageBytes);
   });
 
@@ -77,18 +70,6 @@ describe('shared image route', () => {
     expect(post.content).toContain(`${content.slice(0, -2)}?v=${fingerprint}}}`);
   });
 
-  test('uses the matched owner post age for shared image cache freshness', async () => {
-    const path = ['the-story-luna-midori', '01-veiled-crossing-first-shift.webp'];
-    const bytes = await readFile(join(process.cwd(), 'public/shared', ...path));
-    const fingerprint = createHash('sha256').update(bytes).digest('hex');
-    const ownerDates = await getSharedImageOwnerDateIndex();
-    const ttlSeconds = getSharedImageCacheSeconds(path, ownerDates);
-    const response = await getSharedImage(makeRequest(path, fingerprint), makeParams(path));
-
-    expect(response.status).toBe(200);
-    expect(response.headers.get('Cache-Control')).toBe(`public, max-age=${ttlSeconds}, immutable`);
-  });
-
   test('does not fingerprint a shared path used as a cover image', async () => {
     const post = await fingerprintPostImages({
       filename: 'shared-cover-test.md',
@@ -100,19 +81,20 @@ describe('shared image route', () => {
     expect(post.metadata.cover_image).toBe(`/shared/${owner}/sample.webp`);
   });
 
-  test('rejects stale versions and keeps legacy responses short lived', async () => {
+  test('rejects stale and missing fingerprints without caching the errors', async () => {
     const stale = await getSharedImage(
       makeRequest([owner, 'sample.webp'], '0'.repeat(64)),
       makeParams([owner, 'sample.webp']),
     );
-    const legacy = await getSharedImage(
+    const missing = await getSharedImage(
       makeRequest([owner, 'sample.webp']),
       makeParams([owner, 'sample.webp']),
     );
 
     expect(stale.status).toBe(409);
-    expect(legacy.status).toBe(200);
-    expect(legacy.headers.get('Cache-Control')).toBe('public, max-age=60');
+    expect(stale.headers.get('Cache-Control')).toBe('no-store');
+    expect(missing.status).toBe(400);
+    expect(missing.headers.get('Cache-Control')).toBe('no-store');
   });
 
   test('rejects invalid paths and unsupported image formats', async () => {
@@ -133,7 +115,7 @@ describe('shared image route', () => {
 
   test('returns 404 for a valid shared path with no image file', async () => {
     const response = await getSharedImage(
-      makeRequest([owner, 'missing.png']),
+      makeRequest([owner, 'missing.png'], 'a'.repeat(64)),
       makeParams([owner, 'missing.png']),
     );
 

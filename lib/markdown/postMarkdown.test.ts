@@ -13,8 +13,20 @@ describe('postMarkdown image tokens', () => {
   });
 
   test('resolves shared image tokens through the shared image API', () => {
+    const fingerprint = 'b'.repeat(64);
+    const markdown = replacePostImageTokens(
+      `{{image: /shared/the-story-luna-midori/scene.webp?v=${fingerprint}}}`,
+    );
+
+    expect(markdown).toContain(
+      `![scene](/api/shared-images/the-story-luna-midori/scene.webp?v=${fingerprint}`,
+    );
+  });
+
+  test('keeps a local image token out of the API when no fingerprint is available', () => {
     const markdown = replacePostImageTokens('{{image: /shared/the-story-luna-midori/scene.webp}}');
 
-    expect(markdown).toContain('![scene](/api/shared-images/the-story-luna-midori/scene.webp');
+    expect(markdown).toContain('{{image: /shared/the-story-luna-midori/scene.webp}}');
+    expect(markdown).not.toContain('/api/shared-images/');
   });
 });

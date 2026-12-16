@@ -10,7 +10,7 @@ export const blogTestPages: readonly TestPageDefinition[] = [
     href: '/blog/test/image-tokens',
     title: 'Image tokens',
     purpose:
-      'View Blog image tokens using existing Lore images, shared owner folders, and the missing-image placeholder.',
+      'View content-fingerprinted Blog image tokens using Lore images, shared owner folders, and the immutable missing-image placeholder fallback.',
   },
   {
     href: '/blog/test/archive',

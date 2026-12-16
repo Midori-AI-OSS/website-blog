@@ -14,6 +14,20 @@ describe('MCP content access', () => {
     expect(cappedPosts.length).toBeLessThanOrEqual(30);
   });
 
+  test('emits fingerprinted local image URLs in metadata and post content', async () => {
+    const listedPosts = await listMcpPosts('lore', 30);
+    const localImageUrls = listedPosts
+      .map((post) => post.cover_image_url)
+      .filter((url): url is string => Boolean(url?.includes('/api/')));
+    const story = await getMcpPost('lore', 'the-story-luna-midori');
+    const emittedApiUrls = story.content?.match(/\/api\/[\w./-]+(?:\?[^\s)]+)?/g) ?? [];
+
+    expect(localImageUrls.length).toBeGreaterThan(0);
+    expect(localImageUrls.every((url) => /[?&]v=[a-f\d]{64}(?:$|&)/i.test(url))).toBe(true);
+    expect(emittedApiUrls.length).toBeGreaterThan(0);
+    expect(emittedApiUrls.every((url) => /[?&]v=[a-f\d]{64}(?:$|&)/i.test(url))).toBe(true);
+  });
+
   test('excludes password-protected posts from discovery and body searches', async () => {
     const listedPosts = await listMcpPosts('lore', 30);
     const matchingPosts = await searchMcpPosts(

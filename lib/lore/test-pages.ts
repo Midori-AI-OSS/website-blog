@@ -14,7 +14,8 @@ export const loreTestPages: readonly TestPageDefinition[] = [
   {
     href: '/lore/test/lore-tokens',
     title: 'Lore image and species card tokens',
-    purpose: 'View Lore images, shared owner-folder images, and species care cards inside a story.',
+    purpose:
+      'View content-fingerprinted Lore and shared images, the immutable missing-image cover fallback, and species care cards.',
   },
   {
     href: '/lore/test/language-markup',

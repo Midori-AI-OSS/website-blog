@@ -242,4 +242,3 @@ export function getPeriodTags(posts: ParsedPost[]): string[] {
 /**
  * Get the blog placeholder image URL.
  */
-export const BLOG_PLACEHOLDER_URL = '/api/blog-images/placeholder.png';

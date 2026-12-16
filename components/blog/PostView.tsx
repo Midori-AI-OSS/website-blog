@@ -35,7 +35,7 @@ import { AMBIENT_PULSE_KEYFRAMES, AmbientCoverArt } from '@/components/blog/Ambi
 import { useDynamicBackdrop } from '@/components/DynamicBackdropProvider';
 import { SpeciesCareCardEmbed } from '@/components/species-care/SpeciesCareCardEmbed';
 import { shouldInsertSpaceBetweenTitleSegments } from '@/lib/blog/titleSegments';
-import { POST_COVER_PLACEHOLDER_IMAGE_URL, resolvePostCoverImageUrl } from '@/lib/content/imageUrl';
+import { resolvePostCoverImageUrl } from '@/lib/content/imageUrl';
 import {
   extractIsoDateFromBlogFilename,
   formatLongDate,
@@ -405,7 +405,8 @@ function PostContentSection({
               img.src = gameCoverImage;
             } else if (depth <= 1) {
               img.setAttribute('data-fallback-depth', '2');
-              img.src = placeholderImageUrl;
+              if (placeholderImageUrl) img.src = placeholderImageUrl;
+              else img.removeAttribute('src');
             }
           };
 
@@ -1364,7 +1365,7 @@ export function PostView({
   disableDynamicBackdrop = false,
   speciesCareCards = {},
   gameCoverImage,
-  placeholderImageUrl = POST_COVER_PLACEHOLDER_IMAGE_URL,
+  placeholderImageUrl = '',
   contentWrapper,
   ttsLocked = false,
   ttsFadingOut = false,
@@ -1390,8 +1391,8 @@ export function PostView({
     [scheduledPublishDate, dateString, formattedDate],
   );
   const transformedCoverImageUrl = useMemo(
-    () => resolvePostCoverImageUrl(post.metadata.cover_image),
-    [post.metadata.cover_image],
+    () => resolvePostCoverImageUrl(post.metadata.cover_image, placeholderImageUrl),
+    [post.metadata.cover_image, placeholderImageUrl],
   );
   const [effectiveCoverImageUrl, setEffectiveCoverImageUrl] = useState(transformedCoverImageUrl);
   const hasThinkingTitleFx = postType === 'lore' && post.metadata.hasThinkingTitle;

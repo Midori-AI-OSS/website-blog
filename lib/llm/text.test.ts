@@ -72,14 +72,15 @@ describe('LLM text formatters', () => {
   });
 
   test('normalizeMarkdownForLlm converts lore tokens and markdown links', () => {
+    const fingerprint = 'a'.repeat(64);
     const markdown = [
       '# Heading',
       '',
       'See [guide](/lore/example).',
       '',
-      '{{image: /lore/the-story-luna-midori/01-veiled-crossing-first-shift.png}}',
+      `{{image: /lore/the-story-luna-midori/01-veiled-crossing-first-shift.png?v=${fingerprint}}}`,
       '',
-      '![Cover](/blog/placeholder.png)',
+      `![Cover](/blog/placeholder.png?v=${fingerprint})`,
       '',
       '`inline` and **bold** text',
     ].join('\n');
@@ -89,26 +90,31 @@ describe('LLM text formatters', () => {
     expect(normalized.plainText).toContain('Heading');
     expect(normalized.plainText).toContain('guide (/lore/example)');
     expect(normalized.plainText).toContain(
-      'Image (Post image): /api/lore-images/the-story-luna-midori/01-veiled-crossing-first-shift.png',
+      `Image (Post image): /api/lore-images/the-story-luna-midori/01-veiled-crossing-first-shift.png?v=${fingerprint}`,
     );
-    expect(normalized.plainText).toContain('Image (Cover): /api/blog-images/placeholder.png');
+    expect(normalized.plainText).toContain(
+      `Image (Cover): /api/blog-images/placeholder.png?v=${fingerprint}`,
+    );
     expect(normalized.plainText).toContain('inline and bold text');
 
     expect(normalized.imageUrls).toContain(
-      '/api/lore-images/the-story-luna-midori/01-veiled-crossing-first-shift.png',
+      `/api/lore-images/the-story-luna-midori/01-veiled-crossing-first-shift.png?v=${fingerprint}`,
     );
-    expect(normalized.imageUrls).toContain('/api/blog-images/placeholder.png');
+    expect(normalized.imageUrls).toContain(`/api/blog-images/placeholder.png?v=${fingerprint}`);
   });
 
   test('normalizeMarkdownForLlm converts shared image tokens', () => {
+    const fingerprint = 'c'.repeat(64);
     const normalized = normalizeMarkdownForLlm(
-      '{{image: /shared/the-story-luna-midori/scene.webp}}',
+      `{{image: /shared/the-story-luna-midori/scene.webp?v=${fingerprint}}}`,
     );
 
     expect(normalized.plainText).toContain(
-      'Image (Post image): /api/shared-images/the-story-luna-midori/scene.webp',
+      `Image (Post image): /api/shared-images/the-story-luna-midori/scene.webp?v=${fingerprint}`,
     );
-    expect(normalized.imageUrls).toContain('/api/shared-images/the-story-luna-midori/scene.webp');
+    expect(normalized.imageUrls).toContain(
+      `/api/shared-images/the-story-luna-midori/scene.webp?v=${fingerprint}`,
+    );
   });
 
   test('keeps shared ordinary Markdown images outside image-token routing', () => {
@@ -147,15 +153,18 @@ describe('LLM text formatters', () => {
   });
 
   test('renderLlmPostText includes metadata, image links, and body', () => {
+    const fingerprint = 'd'.repeat(64);
     const post = makePost({
       filename: 'lore-entry.md',
       title: 'Lore Entry',
       summary: 'Lore summary',
       tags: ['lore', 'echo'],
       author: 'Luna Midori',
-      coverImage: '/lore/echo.png',
+      coverImage: `/lore/echo.png?v=${fingerprint}`,
       date: '2026-04-20',
-      content: ['Text paragraph.', '', '{{image: /lore/echo/echo1.png}}'].join('\n'),
+      content: ['Text paragraph.', '', `{{image: /lore/echo/echo1.png?v=${fingerprint}}}`].join(
+        '\n',
+      ),
     });
 
     const text = renderLlmPostText('lore', post);
@@ -163,9 +172,9 @@ describe('LLM text formatters', () => {
     expect(text).toContain('Title: Lore Entry');
     expect(text).toContain('Canonical URL: /lore/lore-entry');
     expect(text).toContain('LLM URL: /llm/lore/lore-entry');
-    expect(text).toContain('Cover Image: /api/lore-images/echo.png');
+    expect(text).toContain(`Cover Image: /api/lore-images/echo.png?v=${fingerprint}`);
     expect(text).toContain('Image Links:');
-    expect(text).toContain('/api/lore-images/echo/echo1.png');
+    expect(text).toContain(`/api/lore-images/echo/echo1.png?v=${fingerprint}`);
     expect(text).toContain('Body:');
     expect(text).toContain('Text paragraph.');
   });

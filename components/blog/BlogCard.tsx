@@ -12,7 +12,7 @@ import { ArrowRight, Calendar, Tag, User } from 'lucide-react';
 import Link from 'next/link';
 import * as React from 'react';
 import { shouldInsertSpaceBetweenTitleSegments } from '@/lib/blog/titleSegments';
-import { POST_COVER_PLACEHOLDER_IMAGE_URL, resolvePostCoverImageUrl } from '@/lib/content/imageUrl';
+import { resolvePostCoverImageUrl } from '@/lib/content/imageUrl';
 import {
   DEFAULT_ART_PALETTE,
   type ExtractedPalette,
@@ -62,7 +62,7 @@ export const BlogCard = React.memo(
     secondaryCtaOnClick,
     secondaryCtaTooltip,
     secondaryCtaAriaLabel,
-    placeholderImageUrl = POST_COVER_PLACEHOLDER_IMAGE_URL,
+    placeholderImageUrl = '',
     deferArtwork = false,
   }: BlogCardProps) => {
     const { ref: artworkRef, shouldLoad: loadArtwork } =
@@ -70,8 +70,8 @@ export const BlogCard = React.memo(
     const { metadata, filename } = post;
     const isThinkingLoreCard = postType === 'lore' && metadata.hasThinkingTitle;
     const resolvedDecorativeImageUrl = React.useMemo(
-      () => resolvePostCoverImageUrl(metadata.cover_image),
-      [metadata.cover_image],
+      () => resolvePostCoverImageUrl(metadata.cover_image, placeholderImageUrl),
+      [metadata.cover_image, placeholderImageUrl],
     );
     const [decorativeImageUrl, setDecorativeImageUrl] = React.useState(resolvedDecorativeImageUrl);
     const [palette, setPalette] = React.useState<ExtractedPalette>(DEFAULT_ART_PALETTE);

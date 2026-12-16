@@ -15,6 +15,7 @@ const mockPost = {
   content: '# Hidden Body\n\nThis should stay hidden before publish day.',
   rawMarkdown: '# Hidden Body\n\nThis should stay hidden before publish day.',
 };
+const placeholderImageUrl = `/api/blog-images/placeholder.png?v=${'a'.repeat(64)}`;
 
 function renderPostContent(content: string): string {
   return renderToStaticMarkup(
@@ -50,10 +51,11 @@ describe('PostView', () => {
           },
         }}
         onClose={() => {}}
+        placeholderImageUrl={placeholderImageUrl}
       />,
     );
 
-    expect(html).toContain('/api/blog-images/placeholder.png');
+    expect(html).toContain(placeholderImageUrl);
   });
 
   test('scheduled preview hides markdown content and shows teaser copy', () => {
@@ -77,6 +79,7 @@ describe('PostView', () => {
         post={mockPost}
         onClose={() => {}}
         postType="lore"
+        placeholderImageUrl={placeholderImageUrl}
         previousStory={{
           href: '/lore/older',
           title: 'Past Chapter',

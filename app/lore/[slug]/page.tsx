@@ -6,12 +6,13 @@
 
 import { notFound } from 'next/navigation';
 import {
-  fingerprintImageSource,
+  fingerprintImageSourceWithFallback,
   fingerprintPostImages,
   fingerprintSpeciesCareCards,
   getFingerprintedPlaceholderImageUrl,
+  tryFingerprintImageSource,
 } from '@/lib/content/imageFingerprint.server';
-import { transformPostImageUrl } from '@/lib/content/imageUrl';
+import { POST_COVER_PLACEHOLDER_IMAGE, transformPostImageUrl } from '@/lib/content/imageUrl';
 import { getPublishState } from '@/lib/content/publish';
 import {
   getLorePostBySlug,
@@ -53,7 +54,13 @@ export default async function LoreEntryPage({ params }: { params: Promise<{ slug
     ? gameIndexes.find((index) => index.slug === post.metadata.game)
     : undefined;
   const gameCoverImage = matchingGame?.coverImage
-    ? transformPostImageUrl(await fingerprintImageSource(matchingGame.coverImage))
+    ? transformPostImageUrl(
+        await fingerprintImageSourceWithFallback(
+          matchingGame.coverImage,
+          POST_COVER_PLACEHOLDER_IMAGE,
+          'Lore game cover',
+        ),
+      )
     : undefined;
   const povsEnabled = matchingGame?.povsEnabled !== false;
 
@@ -63,7 +70,7 @@ export default async function LoreEntryPage({ params }: { params: Promise<{ slug
     ? {}
     : await loadSpeciesCareCardsForMarkdown(post.content);
   const [fingerprintedPost, speciesCareCards, placeholderImageUrl] = await Promise.all([
-    fingerprintPostImages(post),
+    fingerprintPostImages(post, { imageFallbackSource: matchingGame?.coverImage }),
     fingerprintSpeciesCareCards(loadedSpeciesCareCards),
     getFingerprintedPlaceholderImageUrl(),
   ]);
@@ -73,7 +80,9 @@ export default async function LoreEntryPage({ params }: { params: Promise<{ slug
     rawPovSiblings.map(async (sib) => ({
       ...sib,
       coverImage: sib.coverImage
-        ? transformPostImageUrl(await fingerprintImageSource(sib.coverImage))
+        ? await tryFingerprintImageSource(sib.coverImage, 'POV sibling cover').then((source) =>
+            source ? transformPostImageUrl(source) : undefined,
+          )
         : undefined,
     })),
   );
@@ -95,7 +104,10 @@ export default async function LoreEntryPage({ params }: { params: Promise<{ slug
           title: p.metadata.title,
           summary: p.metadata.summary,
           coverImage: p.metadata.cover_image?.trim()
-            ? transformPostImageUrl(await fingerprintImageSource(p.metadata.cover_image.trim()))
+            ? await tryFingerprintImageSource(
+                p.metadata.cover_image.trim(),
+                'related Lore post cover',
+              ).then((source) => (source ? transformPostImageUrl(source) : undefined))
             : undefined,
         })),
     );
