@@ -39,4 +39,3 @@ export const loreTestPages: readonly TestPageDefinition[] = [
     purpose: 'Compare fast and delayed page transitions from the Lore Markdown example.',
   },
 ];
-

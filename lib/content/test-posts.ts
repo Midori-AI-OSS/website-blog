@@ -462,4 +462,3 @@ if (
 ) {
   throw new Error('Lore renderer test post thinking title parsing failed');
 }
-
