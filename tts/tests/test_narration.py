@@ -154,6 +154,117 @@ class PrerecordedNarrationTest(unittest.TestCase):
                 all(sf.info(str(path)).subtype == "PCM_24" for path in paths)
             )
 
+    def test_continuous_flac_split_rejects_output_outside_system_temporary_directory(self):
+        outside_temporary_directory = Path(tempfile.gettempdir()).parent / "split-output"
+
+        with self.assertRaisesRegex(ValueError, "system temporary directory"):
+            split_source_audio(
+                Path("unused-source.flac"),
+                [],
+                outside_temporary_directory,
+            )
+
+    def test_worker_failures_return_safe_status_errors(self):
+        document = make_document()
+        content_hash = server._calculate_document_hash(document)
+        client = TestClient(server.app)
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            package_dir = root / "blog-audio" / "assembly-failure"
+            write_fixture_package(
+                package_dir,
+                document,
+                content_hash,
+                include_interlude=False,
+            )
+
+            with (
+                patch.object(server, "BLOG_AUDIO_ROOT", root / "blog-audio"),
+                patch.object(server, "TTS_DIR", root / "tts-cache"),
+            ):
+                package, errors = server._discover_narration_package(
+                    "blog",
+                    "assembly-failure",
+                    document,
+                    content_hash,
+                    server._statement_ranges(document),
+                )
+                self.assertIsNotNone(package)
+                self.assertIsNone(errors)
+
+                with patch.object(
+                    server.sf,
+                    "read",
+                    side_effect=RuntimeError("private assembly detail"),
+                ):
+                    server._assemble_prerecorded_worker(
+                        "blog", "assembly-failure", content_hash, document, package
+                    )
+
+                assembly_response = client.get(
+                    "/status",
+                    params={
+                        "type": "blog",
+                        "slug": "assembly-failure",
+                        "content_hash": content_hash,
+                        "cache_version": CACHE_VERSION,
+                    },
+                )
+
+                with patch.object(
+                    server,
+                    "_synthesize_statement",
+                    side_effect=RuntimeError("private synthesis detail"),
+                ):
+                    server._generate_chunks_worker(
+                        "blog",
+                        "synthesis-failure",
+                        content_hash,
+                        document,
+                        server._chunk_plans(server._statement_ranges(document)),
+                    )
+
+                synthesis_response = client.get(
+                    "/status",
+                    params={
+                        "type": "blog",
+                        "slug": "synthesis-failure",
+                        "content_hash": content_hash,
+                        "cache_version": CACHE_VERSION,
+                    },
+                )
+                server._write_status(
+                    "blog",
+                    "legacy-failure",
+                    content_hash,
+                    {
+                        "status": "not_generated",
+                        "error": "private legacy exception detail",
+                    },
+                )
+                legacy_response = client.get(
+                    "/status",
+                    params={
+                        "type": "blog",
+                        "slug": "legacy-failure",
+                        "content_hash": content_hash,
+                        "cache_version": CACHE_VERSION,
+                    },
+                )
+
+        self.assertEqual(assembly_response.status_code, 200)
+        self.assertEqual(
+            assembly_response.json()["error"], "Prerecorded narration assembly failed"
+        )
+        self.assertNotIn("private assembly detail", assembly_response.text)
+        self.assertEqual(synthesis_response.status_code, 200)
+        self.assertEqual(synthesis_response.json()["error"], "Speech synthesis failed")
+        self.assertNotIn("private synthesis detail", synthesis_response.text)
+        self.assertEqual(legacy_response.status_code, 200)
+        self.assertEqual(legacy_response.json()["error"], "Narration generation failed")
+        self.assertNotIn("private legacy exception detail", legacy_response.text)
+
     def test_valid_lossless_package_assembles_with_pause_interlude_and_seek_timings(self):
         document = make_document()
         content_hash = server._calculate_document_hash(document)

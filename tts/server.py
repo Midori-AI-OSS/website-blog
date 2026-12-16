@@ -1,5 +1,6 @@
 import hashlib
 import json
+import logging
 import math
 import os
 import random
@@ -114,10 +115,16 @@ from narration import (
     validate_narration_package,
 )
 
+logger = logging.getLogger(__name__)
+
 VALID_TYPES = {"blog", "lore"}
 CONTENT_HASH_RE = re.compile(r"^[a-f0-9]{64}$")
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$", flags=re.IGNORECASE)
 VERSION_DIR_RE = re.compile(r"^cache-v\d+(?:-\d+)*$")
+SAFE_STATUS_ERRORS = {
+    "Prerecorded narration assembly failed",
+    "Speech synthesis failed",
+}
 # The public TTS protocol uses JavaScript String/DOM offsets, not Python str
 # indices. UTF-16 code units preserve the frontend's DOM Range mapping.
 OFFSET_UNIT = "utf16_code_units"
@@ -673,7 +680,9 @@ def _normalize_status(payload: dict[str, Any], content_hash: str) -> dict[str, A
         normalized["audio_source"] = audio_source
     error = payload.get("error")
     if isinstance(error, str) and error:
-        normalized["error"] = error
+        normalized["error"] = (
+            error if error in SAFE_STATUS_ERRORS else "Narration generation failed"
+        )
     return normalized
 
 
@@ -935,9 +944,14 @@ def _discover_narration_package(
             _expected_narration_statements(document, statements),
         )
         return package, None
-    except (NarrationValidationError, OSError, ValueError) as error:
-        errors = error.errors if isinstance(error, NarrationValidationError) else [str(error)]
-        return None, {"valid": False, "errors": errors}
+    except NarrationValidationError as error:
+        return None, {"valid": False, "errors": error.errors}
+    except (OSError, ValueError):
+        logger.exception("Could not read prerecorded narration package")
+        return None, {
+            "valid": False,
+            "errors": ["Narration package could not be read"],
+        }
 
 
 def _append_non_speech(
@@ -1120,7 +1134,8 @@ def _assemble_prerecorded_worker(
                 "audio_source": "prerecorded",
             },
         )
-    except Exception as error:
+    except Exception:
+        logger.exception("Prerecorded narration assembly failed")
         _reset_outputs(type_, slug, content_hash)
         _write_status(
             type_,
@@ -1131,7 +1146,7 @@ def _assemble_prerecorded_worker(
                 "generated_chunks": 0,
                 "total_chunks": 0,
                 "playable": False,
-                "error": str(error),
+                "error": "Prerecorded narration assembly failed",
             },
         )
     finally:
@@ -1660,7 +1675,8 @@ def _generate_chunks_worker(
                 "audio_source": "generated",
             },
         )
-    except Exception as error:
+    except Exception:
+        logger.exception("Generated narration failed")
         _reset_outputs(type_, slug, content_hash)
         _write_status(
             type_,
@@ -1671,7 +1687,7 @@ def _generate_chunks_worker(
                 "generated_chunks": 0,
                 "total_chunks": 0,
                 "playable": False,
-                "error": str(error),
+                "error": "Speech synthesis failed",
             },
         )
     finally:

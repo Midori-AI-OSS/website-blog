@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import shutil
 import tempfile
 from pathlib import Path
@@ -17,6 +18,13 @@ from narration import statement_ranges
 
 def split_source_audio(source_path: Path, sample_boundaries: list[int], output_dir: Path) -> list[Path]:
     """Write one bit-depth-preserving FLAC file for every adjacent boundary pair."""
+    temporary_root = os.path.realpath(tempfile.gettempdir())
+    temporary_prefix = os.path.join(temporary_root, "")
+    output_path = os.path.realpath(os.fspath(output_dir))
+    if output_path == temporary_root or not output_path.startswith(temporary_prefix):
+        raise ValueError("split output must be a child of the system temporary directory")
+    output_dir = Path(output_path)
+
     info = sf.info(str(source_path))
     if info.format != "FLAC" or info.subtype not in {"PCM_16", "PCM_24", "PCM_32"}:
         raise ValueError("source recording must be a PCM FLAC file")
@@ -101,7 +109,12 @@ def main() -> int:
     parser.add_argument("--document", type=Path, required=True, help="canonical speech-document export")
     parser.add_argument("--source", type=Path, required=True, help="continuous PCM FLAC recording")
     parser.add_argument("--alignment", type=Path, required=True, help="reviewed sample-boundary JSON")
-    parser.add_argument("--output", type=Path, required=True, help="new directory for numbered statement FLACs")
+    parser.add_argument(
+        "--output",
+        type=Path,
+        required=True,
+        help="new directory under the system temporary directory for numbered statement FLACs",
+    )
     args = parser.parse_args()
 
     try:
