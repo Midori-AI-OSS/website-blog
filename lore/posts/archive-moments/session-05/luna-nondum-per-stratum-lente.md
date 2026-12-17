@@ -3,7 +3,7 @@ title: "Nondum Per Stratum Lente, why didn't you let us help"
 summary: "Luna goes through Riley's bag and finds her — the memories, the secrets, and the things she carried alone."
 tags: [lore, "archive-moments", "luna"]
 cover_image: /lore/luna-nondum-per-stratum-lente.png
-author: Luna Midori
+author: Riley Midori
 date: 2026-06-25
 game: archive-moments
 story_order: 38
