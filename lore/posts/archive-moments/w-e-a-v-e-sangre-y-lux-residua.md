@@ -3,7 +3,7 @@ title: "W.E.A.V.E. System Log: Sangre y Lux Residua, <thinking>Deeper Contact: U
 summary: "W.E.A.V.E. follows Riley through intake, maintains the hospital-room watch, and offers Hensley a tactical chronology while weighing deeper contact."
 tags: [lore, "archive-moments", "weave"]
 cover_image: /lore/weave-sangre-y-lux-residua.png
-author: Luna Midori
+author: Riley Midori
 date: 2026-06-01
 game: archive-moments
 story_order: 29
