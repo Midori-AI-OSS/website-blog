@@ -3,7 +3,7 @@ title: "Shadowfell: Candle in the Storm"
 summary: Holding normalcy inside the Shadowfell’s hunger
 tags: [lore, "celestial-covenant"]
 cover_image: /lore/blog_post2.png
-author: Luna Midori
+author: Riley Midori
 date: 2026-01-23
 game: celestial-covenant
 story_order: 2
