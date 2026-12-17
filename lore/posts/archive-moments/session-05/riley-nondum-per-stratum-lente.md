@@ -3,7 +3,7 @@ title: "Nondum Per Stratum Lente, <thinking>did I... see her...?</thinking>"
 summary: "Riley hears Echo's message in the dark, answers in fragments, and tries to hold on."
 tags: [lore, "archive-moments", "riley"]
 cover_image: /lore/riley-nondum-per-stratum-lente.png
-author: Luna Midori
+author: Riley Midori
 date: 2026-06-25
 game: archive-moments
 story_order: 35
