@@ -3,7 +3,7 @@ title: "Raiders of the Lost Spark — Story So Far"
 summary: L.U.N.A. logs party field notes.
 tags: [lore, "automata-dreams"]
 cover_image: /lore/l-u-n-a-box.png
-author: Luna Midori
+author: Riley Midori
 date: 2026-02-02
 game: automata-dreams
 story_order: 1
