@@ -3,7 +3,7 @@ title: "W.E.A.V.E. System Log: Lumière Entre Amis, Another Sound to Listen To"
 summary: "W.E.A.V.E. divides her attention between the dining table and the rain in New York as the afternoon unfolds."
 tags: [lore, "real-moments", "weave"]
 cover_image: /lore/real-moments/lumiere-entre-amis/00-w-e-a-v-e-cover.png
-author: Luna Midori
+author: Riley Midori
 date: 2026-12-16
 game: real-moments
 story_order: 7
