@@ -3,7 +3,7 @@ title: "Scientia Tremens, Vexia's bleed"
 summary: "Two days later, Riley, Echo, Luna, Leo, and Weave. arrive at Stillglass."
 tags: [lore, "real-moments", "riley"]
 cover_image: /lore/real-moments/scientia-tremens/00-stillglass-cover.png
-author: Luna Midori
+author: Riley Midori
 date: 2026-09-19
 game: real-moments
 story_order: 2
