@@ -3,7 +3,7 @@ title: "Sangre y Lux Residua, Everyone's Alive."
 summary: "Luna speaks with Lady Light and Lady Darkness, warns Hicks about the body, rides with Leo, and gets the group to Washington Regional."
 tags: [lore, "archive-moments", "luna"]
 cover_image: /lore/luna-sub-umbris-ad-lucem-vehimur.png
-author: Luna Midori
+author: Riley Midori
 date: 2026-05-27
 game: archive-moments
 story_order: 24
