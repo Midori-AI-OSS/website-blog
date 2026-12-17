@@ -3,7 +3,7 @@ title: "Memoria Crystalli, Sixty-Four Blades and a Hollow Halo"
 summary: "Luna’s first-person account of Echo’s drive-by, a violet entity, and a church full of stolen faces, where she calls Leo in, overcasts a swarm of photon blades, and burns through her light to keep Riley and the others alive."
 tags: [lore, "archive-moments", "luna"]
 cover_image: /lore/luna-memoria-crystalli.png
-author: Luna Midori
+author: Riley Midori
 date: 2026-04-06
 game: archive-moments
 story_order: 6
