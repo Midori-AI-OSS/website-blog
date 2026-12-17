@@ -3,7 +3,7 @@ title: "Spes Falsa, hi, you win, I drank it"
 summary: "Echo asks Weave to watch the door so she can shower, and traces the worn spot in the blanket one more time before she lets go."
 tags: [lore, "archive-moments", "echo"]
 cover_image: /lore/echo-spes-falsa.png
-author: Luna Midori
+author: Riley Midori
 date: 2026-08-01
 game: archive-moments
 story_order: 41
