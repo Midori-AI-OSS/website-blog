@@ -21,11 +21,14 @@ interface StatusPayload {
   playable?: boolean;
   cache_version?: string;
   content_hash?: string;
+  package_hash?: string;
+  audio_source?: 'generated' | 'prerecorded';
   manifest?: TtsManifest;
 }
 
 const TEST_DOCUMENT = deriveSpeechDocument('Hello world');
 const TEST_CONTENT_HASH = await hashSpeechDocument(TEST_DOCUMENT);
+const TEST_PACKAGE_HASH = 'b'.repeat(64);
 
 let testWindow: Window;
 let container: HTMLDivElement;
@@ -299,6 +302,9 @@ function payload(status: TtsState, partial?: Omit<StatusPayload, 'status'>): Sta
     playable: false,
     cache_version: TTS_CACHE_VERSION,
     content_hash: TEST_CONTENT_HASH,
+    ...(status === 'ready'
+      ? { package_hash: TEST_PACKAGE_HASH, audio_source: 'generated' as const }
+      : {}),
     ...partial,
   };
 }
@@ -308,6 +314,8 @@ function manifest(options: { timed: boolean; statementDurationMs?: number }): Tt
   return {
     cache_version: TTS_CACHE_VERSION,
     content_hash: TEST_CONTENT_HASH,
+    package_hash: TEST_PACKAGE_HASH,
+    source: 'generated',
     offset_unit: TTS_OFFSET_UNIT,
     text_length: TEST_DOCUMENT.text.length,
     paragraph_gap_ms: 500,
@@ -485,10 +493,15 @@ describe('TtsPlayer', () => {
       payload('generating', { generated_chunks: 2, total_chunks: 8 }),
       payload('ready', { generated_chunks: 8, total_chunks: 8, playable: true }),
     ];
+    let manifestUrl = '';
 
     setFetchMock(async (url) => {
       if (url.includes('/api/tts/status')) {
         return jsonResponse(statuses.shift() ?? payload('ready'));
+      }
+      if (url.includes('/api/tts/manifest/')) {
+        manifestUrl = url;
+        return jsonResponse(manifest({ timed: true }));
       }
       throw new Error(`Unexpected fetch: ${url}`);
     });
@@ -507,6 +520,9 @@ describe('TtsPlayer', () => {
     expect(lastAudio?.src).toContain('/api/tts/audio/blog/shared-post?');
     expect(lastAudio?.src).toContain(`content_hash=${TEST_CONTENT_HASH}`);
     expect(lastAudio?.src).toContain(`cache_version=${TTS_CACHE_VERSION}`);
+    expect(lastAudio?.src).toContain(`package_hash=${TEST_PACKAGE_HASH}`);
+    expect(manifestUrl).toContain('/api/tts/manifest/blog/shared-post?');
+    expect(manifestUrl).toContain(`package_hash=${TEST_PACKAGE_HASH}`);
     expect(lastAudio?.playCalls).toBe(0);
     expect(clearIntervalCalls).toBeGreaterThan(0);
   });
@@ -875,6 +891,7 @@ describe('TtsPlayer', () => {
             manifest: {
               cache_version: TTS_CACHE_VERSION,
               content_hash: TEST_CONTENT_HASH,
+              package_hash: TEST_PACKAGE_HASH,
               offset_unit: TTS_OFFSET_UNIT,
               text_length: TEST_DOCUMENT.text.length,
               paragraph_gap_ms: 500,
@@ -972,7 +989,7 @@ describe('TtsPlayer', () => {
     expect(container.textContent ?? '').not.toContain('NaN');
   });
 
-  test('keeps the preceding statement highlighting through a paragraph gap', async () => {
+  test('clears statement highlighting during an authored pause', async () => {
     const highlights: Array<TtsHighlightRange | null> = [];
     setFetchMock(async (url) => {
       if (url.includes('/api/tts/status')) {
@@ -984,15 +1001,17 @@ describe('TtsPlayer', () => {
             manifest: {
               cache_version: TTS_CACHE_VERSION,
               content_hash: TEST_CONTENT_HASH,
+              package_hash: TEST_PACKAGE_HASH,
               offset_unit: TTS_OFFSET_UNIT,
               text_length: TEST_DOCUMENT.text.length,
               paragraph_gap_ms: 500,
-              duration_ms: 1200,
-              chunks: [{ index: 0, start: 0, end: 11, generated: true, start_ms: 0, end_ms: 1200 }],
+              duration_ms: 700,
+              chunks: [{ index: 0, start: 0, end: 11, generated: true, start_ms: 0, end_ms: 700 }],
               statements: [
-                { start: 0, end: 6, paragraph: 0, chunk: 0, start_ms: 0, end_ms: 600 },
+                { start: 0, end: 6, paragraph: 0, chunk: 0, start_ms: 0, end_ms: 100 },
                 { start: 6, end: 11, paragraph: 1, chunk: 0, start_ms: 600, end_ms: 700 },
               ],
+              non_speech_intervals: [{ start_ms: 100, end_ms: 600, kind: 'pause' }],
             } as TtsManifest,
           }),
         );
@@ -1011,7 +1030,17 @@ describe('TtsPlayer', () => {
       await flushEffects();
     });
 
-    // Simulate playback during the paragraph gap (300 ms)
+    // Simulate playback within statement 0 before the authored pause.
+    await act(async () => {
+      if (!lastAudio) throw new Error('Expected audio instance');
+      lastAudio.currentTime = 0.05;
+      lastAudio.dispatch('timeupdate');
+      await flushEffects();
+    });
+
+    expect(highlights.at(-1)?.precision).toBe('statement');
+
+    // Simulate playback during the authored pause (300 ms).
     await act(async () => {
       if (!lastAudio) throw new Error('Expected audio instance');
       lastAudio.currentTime = 0.3;
@@ -1019,12 +1048,7 @@ describe('TtsPlayer', () => {
       await flushEffects();
     });
 
-    expect(highlights.at(-1)).toEqual({
-      start: 0,
-      end: 6,
-      precision: 'statement',
-      handoff_ms: 250,
-    });
+    expect(highlights.at(-1)).toBeNull();
 
     // Simulate playback after the gap (650 ms), now in statement 1
     await act(async () => {

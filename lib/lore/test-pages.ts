@@ -25,7 +25,8 @@ export const loreTestPages: readonly TestPageDefinition[] = [
   {
     href: '/lore/test/tts',
     title: 'Text-to-speech audio',
-    purpose: 'Generate and play a Lore reading with normal speech and fictional-language audio.',
+    purpose:
+      'Compare repository-backed statement recordings with the generated TTS fallback, pause timing, normal speech, and fictional-language playback.',
   },
   {
     href: '/lore/test/password-gate',

@@ -160,6 +160,19 @@ export const blogTtsTestPost = makePostVariant(
   'Blog Audio Reading',
 );
 
+export const blogTtsPrerecordedTestPost = makePostVariant(
+  blogRendererTestPost,
+  'blog-prerecorded-tts-test.md',
+  'A short Blog reading for testing repository-managed recordings, pauses, and fallback.',
+  `# Blog Prerecorded Audio
+
+This sentence uses a repository-backed recording and keeps its highlight aligned.
+
+<celestial>Celestial recording follows the authored pause.</celestial>
+`,
+  'Blog Prerecorded Audio',
+);
+
 const blogImageTokenTestContent = `# Blog Image Tokens
 
 This hidden Blog example shows that local image URLs use SHA-256 content fingerprints and immutable one-year caching. Editing an image gives it a new URL. Image tokens can load an existing Lore image or an image stored in an owner-shared folder. A missing token image renders the fingerprinted Blog cover fallback; this fixture uses the placeholder as its cover.
@@ -402,6 +415,19 @@ export const loreTtsTestPost = makePostVariant(
   'lore-tts-test.md',
   'A Lore reading with normal speech, dialogue, and fictional-language audio.',
   loreTtsContent,
+);
+
+export const loreTtsPrerecordedTestPost = makePostVariant(
+  loreRendererTestPost,
+  'lore-prerecorded-tts-test.md',
+  'A short Lore reading for testing repository-managed recordings, pauses, and fallback.',
+  `# Lore Prerecorded Audio
+
+This sentence uses a repository-backed recording and keeps its highlight aligned.
+
+<abyssal>Could the recorded whispers remain clear during each intentional pause?</abyssal>
+`,
+  'Lore Prerecorded Audio',
 );
 
 export const lorePasswordGateTestPost = parsePost(

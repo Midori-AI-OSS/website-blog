@@ -11,12 +11,14 @@ import {
 } from '@/lib/theme/artPalette';
 import {
   TTS_CACHE_VERSION,
+  TTS_CONTENT_HASH_PATTERN,
   TTS_OFFSET_UNIT,
   type TtsHighlightRange,
   type TtsManifest,
   type TtsState,
   type TtsStatusPayload,
   ttsIdentityQuery,
+  ttsPlaybackIdentityQuery,
 } from '@/lib/tts/contract';
 import { hashSpeechDocument, type SpeechDocument } from '@/lib/tts/speechDocument';
 
@@ -52,12 +54,17 @@ interface TtsPlayerProps {
   onToggleAutoFollow?: () => void;
 }
 
-function parseManifest(raw: unknown, contentHash: string): TtsManifest | undefined {
+function parseManifest(
+  raw: unknown,
+  contentHash: string,
+  packageHash?: string | null,
+): TtsManifest | undefined {
   if (!raw || typeof raw !== 'object') return undefined;
   const value = raw as Record<string, unknown>;
   if (
     value.cache_version !== TTS_CACHE_VERSION ||
     value.content_hash !== contentHash ||
+    (packageHash && value.package_hash !== packageHash) ||
     value.offset_unit !== TTS_OFFSET_UNIT ||
     !Array.isArray(value.chunks) ||
     !Array.isArray(value.statements)
@@ -75,6 +82,8 @@ function parseStatusPayload(raw: unknown, contentHash: string): TtsStatusPayload
     return null;
   }
   if (value.cache_version !== TTS_CACHE_VERSION || value.content_hash !== contentHash) return null;
+  const packageHash = typeof value.package_hash === 'string' ? value.package_hash : null;
+  if (status === 'ready' && !TTS_CONTENT_HASH_PATTERN.test(packageHash ?? '')) return null;
 
   const parsedGenerated = Number(value.generated_chunks ?? 0);
   const parsedTotal = Number(value.total_chunks ?? 0);
@@ -93,7 +102,11 @@ function parseStatusPayload(raw: unknown, contentHash: string): TtsStatusPayload
     playable,
     cache_version: TTS_CACHE_VERSION,
     content_hash: contentHash,
-    manifest: parseManifest(value.manifest, contentHash),
+    ...(packageHash ? { package_hash: packageHash } : {}),
+    ...(value.audio_source === 'generated' || value.audio_source === 'prerecorded'
+      ? { audio_source: value.audio_source }
+      : {}),
+    manifest: parseManifest(value.manifest, contentHash, packageHash),
   };
 }
 
@@ -164,13 +177,10 @@ export function TtsPlayer({
   const streamingOffsetRef = useRef(0);
   const chunkDurationsRef = useRef<Map<number, number>>(new Map());
   const manifestRef = useRef<TtsManifest | null>(null);
+  const packageHashRef = useRef<string | null>(null);
   const highlightKeyRef = useRef('');
   const chunkTransitioningRef = useRef(false);
 
-  const identityQuery = contentHash ? ttsIdentityQuery(contentHash) : '';
-  const sharedAudioUrl = contentHash
-    ? `/api/tts/audio/${encodeURIComponent(type)}/${encodeURIComponent(slug)}?${identityQuery}`
-    : '';
   const sharedChunkBaseUrl = contentHash
     ? `/api/tts/chunk/${encodeURIComponent(type)}/${encodeURIComponent(slug)}`
     : '';
@@ -178,6 +188,8 @@ export function TtsPlayer({
   useEffect(() => {
     let active = true;
     setContentHash(null);
+    packageHashRef.current = null;
+    manifestRef.current = null;
     void hashSpeechDocument(document).then((hash) => {
       if (active) setContentHash(hash);
     });
@@ -279,6 +291,14 @@ export function TtsPlayer({
       }
 
       const currentMs = absoluteSeconds * 1000;
+      if (
+        manifest.non_speech_intervals?.some(
+          (interval) => currentMs >= interval.start_ms && currentMs < interval.end_ms,
+        )
+      ) {
+        emitHighlight(null);
+        return;
+      }
       const statement = manifest.statements.find(
         (candidate) => currentMs >= candidate.start_ms && currentMs < candidate.end_ms,
       );
@@ -353,9 +373,23 @@ export function TtsPlayer({
   }, [sumKnownChunkDurations, syncHighlight]);
 
   const loadReadyAudio = useCallback(
-    async (autoplay = false) => {
+    async (autoplay = false, readyPackageHash?: string) => {
       const audio = audioRef.current;
-      if (!audio) return;
+      const resolvedPackageHash = readyPackageHash ?? packageHashRef.current;
+      if (!audio || !contentHash || !resolvedPackageHash) return;
+
+      packageHashRef.current = resolvedPackageHash;
+      const playbackQuery = ttsPlaybackIdentityQuery(contentHash, resolvedPackageHash);
+      const readyAudioUrl = `/api/tts/audio/${encodeURIComponent(type)}/${encodeURIComponent(slug)}?${playbackQuery}`;
+      const readyManifestUrl = `/api/tts/manifest/${encodeURIComponent(type)}/${encodeURIComponent(slug)}?${playbackQuery}`;
+
+      void fetch(readyManifestUrl)
+        .then(async (response) => {
+          if (!response.ok || packageHashRef.current !== resolvedPackageHash) return;
+          const manifest = parseManifest(await response.json(), contentHash, resolvedPackageHash);
+          if (manifest) manifestRef.current = manifest;
+        })
+        .catch(() => undefined);
 
       clearChunkRetry();
       revokeCurrentChunkUrl();
@@ -380,8 +414,8 @@ export function TtsPlayer({
 
       audio.currentTime = 0;
       const currentSrc = audio.src;
-      if (!currentSrc.endsWith(sharedAudioUrl)) {
-        audio.src = sharedAudioUrl;
+      if (!currentSrc.endsWith(readyAudioUrl)) {
+        audio.src = readyAudioUrl;
         audio.load();
       }
 
@@ -392,7 +426,7 @@ export function TtsPlayer({
         setPlayback('stopped');
       }
     },
-    [clearChunkRetry, emitHighlight, revokeCurrentChunkUrl, sharedAudioUrl],
+    [clearChunkRetry, contentHash, emitHighlight, revokeCurrentChunkUrl, slug, type],
   );
 
   const tryStartChunkPlayback = useCallback(
@@ -527,6 +561,11 @@ export function TtsPlayer({
   const applyStatus = useCallback(
     async (statusData: TtsStatusPayload, source: StatusSource): Promise<TtsState> => {
       if (statusData.manifest) manifestRef.current = statusData.manifest;
+      if (statusData.package_hash) {
+        packageHashRef.current = statusData.package_hash;
+      } else if (statusData.status !== 'ready') {
+        packageHashRef.current = null;
+      }
       generatedChunksRef.current = statusData.generated_chunks;
       totalChunksRef.current = statusData.total_chunks;
       generationCompleteRef.current = statusData.status === 'ready';
@@ -538,13 +577,13 @@ export function TtsPlayer({
         if (streamingActiveRef.current) {
           setState('ready');
           if (playbackRef.current === 'stopped') {
-            await loadReadyAudio(false);
+            await loadReadyAudio(false, statusData.package_hash);
           }
           return 'ready';
         }
 
         const shouldAutoplay = source === 'generate' && generationRequestedRef.current;
-        await loadReadyAudio(shouldAutoplay);
+        await loadReadyAudio(shouldAutoplay, statusData.package_hash);
         return 'ready';
       }
 

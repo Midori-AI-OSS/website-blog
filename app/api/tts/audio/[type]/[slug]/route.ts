@@ -1,5 +1,5 @@
 import { type NextRequest, NextResponse } from 'next/server';
-import { isValidTtsIdentity, ttsIdentityQuery } from '@/lib/tts/contract';
+import { isValidTtsPlaybackIdentity, ttsPlaybackIdentityQuery } from '@/lib/tts/contract';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -14,15 +14,19 @@ export async function GET(
     const { type, slug } = await params;
     const contentHash = request.nextUrl.searchParams.get('content_hash');
     const cacheVersion = request.nextUrl.searchParams.get('cache_version');
+    const packageHash = request.nextUrl.searchParams.get('package_hash');
 
     if (!['blog', 'lore'].includes(type)) {
-      return NextResponse.json({ error: 'Invalid type' }, { status: 400 });
+      return NextResponse.json(
+        { error: 'Invalid type' },
+        { status: 400, headers: { 'Cache-Control': 'no-store' } },
+      );
     }
 
-    if (!isValidTtsIdentity(contentHash, cacheVersion)) {
+    if (!isValidTtsPlaybackIdentity(contentHash, cacheVersion, packageHash)) {
       return NextResponse.json(
-        { error: 'Invalid TTS content hash or cache version' },
-        { status: 400 },
+        { error: 'Invalid TTS content or playback package fingerprint' },
+        { status: 400, headers: { 'Cache-Control': 'no-store' } },
       );
     }
 
@@ -33,7 +37,7 @@ export async function GET(
     }
 
     const upstream = await fetch(
-      `${TTS_BASE}/audio/${encodeURIComponent(type)}/${encodeURIComponent(slug)}?${ttsIdentityQuery(contentHash ?? '')}`,
+      `${TTS_BASE}/audio/${encodeURIComponent(type)}/${encodeURIComponent(slug)}?${ttsPlaybackIdentityQuery(contentHash ?? '', packageHash ?? '')}`,
       {
         cache: 'no-store',
         headers: upstreamHeaders,
@@ -41,26 +45,30 @@ export async function GET(
     );
 
     if (upstream.status === 404) {
-      return NextResponse.json({ error: 'Audio not found' }, { status: 404 });
+      return NextResponse.json(
+        { error: 'Audio not found' },
+        { status: 404, headers: { 'Cache-Control': 'no-store' } },
+      );
     }
 
     if (upstream.status === 416) {
+      const headers = new Headers(upstream.headers);
+      headers.set('Cache-Control', 'no-store');
       return new NextResponse(upstream.body, {
         status: upstream.status,
-        headers: new Headers(upstream.headers),
+        headers,
       });
     }
 
     if (!upstream.ok) {
-      return NextResponse.json({ error: 'Upstream error' }, { status: upstream.status });
+      return NextResponse.json(
+        { error: 'Upstream error' },
+        { status: upstream.status, headers: { 'Cache-Control': 'no-store' } },
+      );
     }
 
     const responseHeaders = new Headers(upstream.headers);
-    responseHeaders.set('Cache-Control', 'public, max-age=86400');
-    responseHeaders.set(
-      'Content-Disposition',
-      `inline; filename="${slug}-${contentHash?.slice(0, 12)}.wav"`,
-    );
+    responseHeaders.set('Cache-Control', 'public, max-age=31536000, immutable');
 
     return new NextResponse(upstream.body, {
       status: upstream.status,
@@ -70,7 +78,7 @@ export async function GET(
     const message = error instanceof Error ? error.message : 'Unknown upstream error';
     return NextResponse.json(
       { error: 'TTS service unavailable', detail: message },
-      { status: 502 },
+      { status: 502, headers: { 'Cache-Control': 'no-store' } },
     );
   }
 }

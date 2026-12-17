@@ -9,7 +9,9 @@
     "start": "bun --bun next start",
     "test": "echo 'Tests require Bun runtime. Install Bun (https://bun.sh) and run: bun test' && exit 1",
     "test:bun": "bun test",
-    "lint": "biome check ."
+    "lint": "biome check .",
+    "narration:export": "bun run scripts/export-speech-document.ts",
+    "validate:narration": "bun run scripts/validate-prerecorded-narration.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.4.15",

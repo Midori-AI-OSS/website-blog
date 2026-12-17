@@ -17,13 +17,16 @@ export async function GET(
     const cacheVersion = requestUrl.searchParams.get('cache_version');
 
     if (!['blog', 'lore'].includes(type)) {
-      return NextResponse.json({ error: 'Invalid type' }, { status: 400 });
+      return NextResponse.json(
+        { error: 'Invalid type' },
+        { status: 400, headers: { 'Cache-Control': 'no-store' } },
+      );
     }
 
     if (!isValidTtsIdentity(contentHash, cacheVersion)) {
       return NextResponse.json(
         { error: 'Invalid TTS content hash or cache version' },
-        { status: 400 },
+        { status: 400, headers: { 'Cache-Control': 'no-store' } },
       );
     }
 
@@ -31,7 +34,7 @@ export async function GET(
     if (!Number.isInteger(parsedIndex) || parsedIndex < 0) {
       return NextResponse.json(
         { error: 'Invalid chunk index, expected non-negative integer' },
-        { status: 400 },
+        { status: 400, headers: { 'Cache-Control': 'no-store' } },
       );
     }
 
@@ -45,7 +48,7 @@ export async function GET(
       const message = detail || 'Chunk unavailable';
       return NextResponse.json(
         { error: 'Chunk unavailable', detail: message },
-        { status: upstream.status },
+        { status: upstream.status, headers: { 'Cache-Control': 'no-store' } },
       );
     }
 
@@ -64,7 +67,7 @@ export async function GET(
     const message = error instanceof Error ? error.message : 'Unknown upstream error';
     return NextResponse.json(
       { error: 'TTS service unavailable', detail: message },
-      { status: 502 },
+      { status: 502, headers: { 'Cache-Control': 'no-store' } },
     );
   }
 }
