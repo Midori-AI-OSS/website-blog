@@ -3,7 +3,7 @@ title: "Sangre y Lux Residua, Then It's Done. Tonight."
 summary: "Leo receives Lady Light and Lady Darkness, answers Hicks, rides with Luna in the convoy, and prepares a hospital cover story."
 tags: [lore, "archive-moments", "leo"]
 cover_image: /lore/leo-sub-umbris-ad-lucem-vehimur.png
-author: Luna Midori
+author: Riley Midori
 date: 2026-05-27
 game: archive-moments
 story_order: 23
