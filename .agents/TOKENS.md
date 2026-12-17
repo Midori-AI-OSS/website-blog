@@ -35,7 +35,7 @@ Whitespace around the colons and path is flexible — all of these work:
 {{  image:  /lore/slug/file.png  }}
 ```
 
-**Behavior:** Replaced with an embedded post image. Paths under `/lore/` continue to use existing Lore assets. Paths under `/shared/<owner>/` use the shared owner folder in `public/shared/<owner>/`. Shared images can be referenced from Blog or Lore post bodies; `cover_image` and ordinary Markdown images keep their normal rendering path and receive fingerprints under the same cache policy. Local image sources and any fallback image are fingerprinted from their file bytes with SHA-256.
+**Behavior:** Replaced with an embedded post image. Paths under `/lore/` continue to use existing Lore assets. Paths under `/shared/<owner>/` use the shared owner folder in `public/shared/<owner>/`. Shared images can be referenced from Blog or Lore post bodies.
 
 If the specified image file is not found, fallback behavior depends on the content type:
 
@@ -43,18 +43,10 @@ If the specified image file is not found, fallback behavior depends on the conte
 2. The post's cover image, when available. For Lore posts, this is usually the game's cover image associated with the post.
 3. A static placeholder graphic if the post cover is also unavailable.
 
-Blog and Lore post covers are fingerprinted too, and use the static placeholder when unavailable.
-
-**Caching and fallbacks:**
-- Fingerprinted image API URLs are served with `Cache-Control: public, max-age=31536000, immutable`. A changed image gets a new URL because its content fingerprint changes; publication dates do not control image freshness.
-- The image API checks that the supplied fingerprint matches the current file. An old fingerprint is rejected rather than serving new bytes at an old immutable URL.
-- When an image-token file is unavailable, Lore posts try the post's cover image and then the static placeholder. Blog posts use their cover image, which itself falls back to the static placeholder when unavailable. The fallback image receives its own fingerprint.
-
 **Usage rules:**
 - Available in Blog and Lore post bodies. Blog posts may use this image token; other Lore-only `{{...}}` tokens remain unavailable.
 - Use `/lore/...` for existing Lore assets or `/shared/<owner>/...` for shared owner-folder assets.
 - Shared folders are flat by owner: Blog owners use the post date, and Lore owners use the stable post slug. Matching owner names intentionally share a folder.
-- Shared image paths identify files under `public/shared/<owner>/`. The content fingerprint controls freshness, regardless of the owner post date; matching Blog and Lore owner names intentionally use the same folder.
 - Token is not nestable — the image path must be a plain string.
 
 ---
