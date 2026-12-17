@@ -3,7 +3,7 @@ title: "Sangre y Lux Residua, LET ME IN"
 summary: "Echo reaches Riley after the box drops, stays with her against the cruiser, and directs Weave to secure the case in Riley's bag."
 tags: [lore, "archive-moments", "echo"]
 cover_image: /lore/echo-post-proelium.png
-author: Luna Midori
+author: Riley Midori
 date: 2026-05-22
 game: archive-moments
 story_order: 18
