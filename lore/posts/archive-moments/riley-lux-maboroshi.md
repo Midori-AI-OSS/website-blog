@@ -3,7 +3,7 @@ title: "Lux Maboroshi, I am not done, yet"
 summary: "The convoy was already too quiet when the road went white. Riley fired, moved, covered, and took a light blade for Echo. She is not done yet."
 tags: [lore, "archive-moments", "riley"]
 cover_image: /lore/riley-lux-maboroshi.png
-author: Luna Midori
+author: Riley Midori
 date: 2026-05-08
 game: archive-moments
 story_order: 13
