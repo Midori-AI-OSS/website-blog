@@ -3,7 +3,7 @@ title: "Nondum Per Stratum Lente, why didn't you tell us"
 summary: "Leo moderates the room, identifies what is in Riley's bag, and holds Luna when she breaks."
 tags: [lore, "archive-moments", "leo"]
 cover_image: /lore/leo-nondum-per-stratum-lente.png
-author: Luna Midori
+author: Riley Midori
 date: 2026-06-25
 game: archive-moments
 story_order: 37
