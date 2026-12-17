@@ -3,7 +3,7 @@ title: "Spes Falsa, I forgot people could look at me"
 summary: "Riley spends the morning asking Weave small questions about the room, and that is enough for now."
 tags: [lore, "archive-moments", "riley"]
 cover_image: /lore/riley-spes-falsa.png
-author: Luna Midori
+author: Riley Midori
 date: 2026-08-01
 game: archive-moments
 story_order: 40
