@@ -3,7 +3,7 @@ title: "Lumière Entre Amis, That Stupid Jump"
 summary: "Luna works through her inbox beside her friends, until Leo's question brings Stillglass back to mind."
 tags: [lore, "real-moments", "luna"]
 cover_image: /lore/real-moments/lumiere-entre-amis/00-luna-cover.png
-author: Luna Midori
+author: Riley Midori
 date: 2026-12-16
 game: real-moments
 story_order: 6
