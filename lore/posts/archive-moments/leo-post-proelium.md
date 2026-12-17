@@ -3,7 +3,7 @@ title: "Sangre y Lux Residua, She's Alive. Get Up."
 summary: "Leo collapses after the containment drops, confirms Riley is alive, gets back up with Hicks's help, and finds Riley's glasses."
 tags: [lore, "archive-moments", "leo"]
 cover_image: /lore/leo-post-proelium.png
-author: Luna Midori
+author: Riley Midori
 date: 2026-05-22
 game: archive-moments
 story_order: 19

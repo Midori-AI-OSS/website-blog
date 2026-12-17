@@ -3,7 +3,7 @@ title: "Sangre y Lux Residua, She Didn't Squeeze Back"
 summary: "Echo keeps bedside watch through the waiting days, breaks on the fourth morning, and consents to Weave asking Riley for deeper contact."
 tags: [lore, "archive-moments", "echo"]
 cover_image: /lore/echo-maneo-per-stratum-post-dies-lux.png
-author: Luna Midori
+author: Riley Midori
 date: 2026-06-05
 game: archive-moments
 story_order: 31

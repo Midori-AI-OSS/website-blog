@@ -3,7 +3,7 @@ title: "Lux Maboroshi, My Eyes Are Wet. I Did Not Give Them Permission."
 summary: "Echo's hands are on the wheel until a copy's hand is around her throat, and then she's on the ground with Riley bleeding above her."
 tags: [lore, "archive-moments", "echo"]
 cover_image: /lore/echo-lux-maboroshi.png
-author: Luna Midori
+author: Riley Midori
 date: 2026-05-08
 game: archive-moments
 story_order: 14

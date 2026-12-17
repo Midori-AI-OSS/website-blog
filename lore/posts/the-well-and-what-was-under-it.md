@@ -3,7 +3,7 @@ title: "Echo's Logbook: The Well and What Was Under It"
 summary: Echo recounts a break-in, the descent into the well, and the terror of oozes, mirrors, and a basilisk below town.
 tags: [lore, "yet-to-be-named"]
 cover_image: /lore/echostanding.png
-author: Luna Midori
+author: Riley Midori
 date: 2026-03-29
 game: yet-to-be-named
 story_order: 2

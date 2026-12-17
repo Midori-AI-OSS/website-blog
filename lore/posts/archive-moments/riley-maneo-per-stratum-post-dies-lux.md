@@ -3,7 +3,7 @@ title: "Sangre y Lux Residua, Which Version Was True?"
 summary: "Riley loops through fight fragments until Weave reaches her at Layer 1, and asks Weave to stay."
 tags: [lore, "archive-moments", "riley"]
 cover_image: /lore/riley-maneo-per-stratum-post-dies-lux.png
-author: Luna Midori
+author: Riley Midori
 date: 2026-06-05
 game: archive-moments
 story_order: 30

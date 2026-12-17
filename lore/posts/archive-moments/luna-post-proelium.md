@@ -3,7 +3,7 @@ title: "Sangre y Lux Residua, The Audacity of Arkansas"
 summary: "Luna drops the sigil, gets back to her feet, retrieves Riley's sword, and helps stabilize the roadside aftermath."
 tags: [lore, "archive-moments", "luna"]
 cover_image: /lore/luna-post-proelium.png
-author: Luna Midori
+author: Riley Midori
 date: 2026-05-22
 game: archive-moments
 story_order: 20

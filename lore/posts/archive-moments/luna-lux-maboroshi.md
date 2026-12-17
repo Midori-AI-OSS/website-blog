@@ -3,7 +3,7 @@ title: "Lux Maboroshi, Something Came Unmoored"
 summary: "Luna's night is a cascade of compensation — left-handed casts, a shoulder that screams, a twin who goes down, and a friend bleeding out under her bare hand."
 tags: [lore, "archive-moments", "luna"]
 cover_image: /lore/luna-lux-maboroshi.png
-author: Luna Midori
+author: Riley Midori
 date: 2026-05-08
 game: archive-moments
 story_order: 16

@@ -3,7 +3,7 @@ title: "Sangre y Lux Residua, Keep the Monitor Steady"
 summary: "Leo keeps watch from the hospital room, teaches between checks, and helps hold boundaries through Echo's break and Weave's contact attempt."
 tags: [lore, "archive-moments", "leo"]
 cover_image: /lore/leo-maneo-per-stratum-post-dies-lux.png
-author: Luna Midori
+author: Riley Midori
 date: 2026-06-05
 game: archive-moments
 story_order: 32

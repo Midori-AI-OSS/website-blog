@@ -3,7 +3,7 @@ title: "Spes Falsa, that was real, right? ...right?"
 summary: "Luna wakes on Leo's lap and tries to find the words for what she saw when Riley looked at her."
 tags: [lore, "archive-moments", "luna"]
 cover_image: /lore/luna-spes-falsa.png
-author: Luna Midori
+author: Riley Midori
 date: 2026-08-01
 game: archive-moments
 story_order: 43

@@ -3,7 +3,7 @@ title: "W.E.A.V.E Awakening — Session Log"
 summary: "A unit's observations on the fog, creatures, and allies in peril"
 tags: [lore, "automata-dreams"]
 cover_image: /lore/weave.png
-author: Luna Midori
+author: Riley Midori
 date: 2026-03-16
 game: automata-dreams
 story_order: 2

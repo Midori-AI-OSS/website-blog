@@ -3,7 +3,7 @@ title: "W.E.A.V.E. System Log: Nondum Per Stratum Lente, <thinking>I carried the
 summary: "W.E.A.V.E. relays Echo's message to Riley, tracks her responses through Layer 1, and holds when she destabilizes."
 tags: [lore, "archive-moments", "weave"]
 cover_image: /lore/w-e-a-v-e-nondum-per-stratum-lente.png
-author: Luna Midori
+author: Riley Midori
 date: 2026-06-25
 game: archive-moments
 story_order: 39

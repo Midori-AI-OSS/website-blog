@@ -3,7 +3,7 @@ title: "Shadowfell: For I am Human"
 summary: Fearful Luna sends letter of hope to Leo.
 tags: [lore, "celestial-covenant"]
 cover_image: /lore/rite.png
-author: Luna Midori
+author: Riley Midori
 date: 2026-01-22
 game: celestial-covenant
 story_order: 1

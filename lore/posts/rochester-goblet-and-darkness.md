@@ -3,7 +3,7 @@ title: "Rochester, after the goblet"
 summary: Lady Light recounts the goblet vision, murder trail, and shuttle ambush that left trust fractured.
 tags: [lore, "rochester", "lady-light"]
 cover_image: /lore/ladylight2.png
-author: Luna Midori
+author: Riley Midori
 date: 2026-03-29
 game: rochester
 story_order: 1

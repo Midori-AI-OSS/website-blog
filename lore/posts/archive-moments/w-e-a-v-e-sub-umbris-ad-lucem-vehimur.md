@@ -3,7 +3,7 @@ title: "W.E.A.V.E. System Log: Sangre y Lux Residua, Maintain Safety Through Tra
 summary: "W.E.A.V.E. reports the fight to Lady Light and Lady Darkness, helps load Echo and Riley, retrieves Echo's cardigan and staff, and guides the vehicles toward the hospital."
 tags: [lore, "archive-moments", "weave"]
 cover_image: /lore/w-e-a-v-e-sub-umbris-ad-lucem-vehimur.png
-author: Luna Midori
+author: Riley Midori
 date: 2026-05-27
 game: archive-moments
 story_order: 25

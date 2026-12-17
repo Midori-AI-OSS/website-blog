@@ -3,7 +3,7 @@ title: "Sangre y Lux Residua, Not Fast. Not Loud. Just Moving."
 summary: "Echo remains with Riley through the roadside report, transport decision, loading, and the drive to Washington Regional."
 tags: [lore, "archive-moments", "echo"]
 cover_image: /lore/echo-sub-umbris-ad-lucem-vehimur.png
-author: Luna Midori
+author: Riley Midori
 date: 2026-05-27
 game: archive-moments
 story_order: 22

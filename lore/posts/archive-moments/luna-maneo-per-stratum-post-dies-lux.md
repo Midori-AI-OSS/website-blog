@@ -3,7 +3,7 @@ title: "Sangre y Lux Residua, We Hadn't Gone Anywhere."
 summary: "Luna keeps hospital watch, returns home only for supplies, steadies Echo through the fourth-morning break, and supports Weave's contact boundary."
 tags: [lore, "archive-moments", "luna"]
 cover_image: /lore/luna-maneo-per-stratum-post-dies-lux.png
-author: Luna Midori
+author: Riley Midori
 date: 2026-06-05
 game: archive-moments
 story_order: 33

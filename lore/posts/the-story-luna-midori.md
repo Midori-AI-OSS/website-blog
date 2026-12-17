@@ -3,7 +3,7 @@ title: "Luna Midori: The End?"
 summary: The end of a moment, but a new start.
 tags: [lore, "celestial-covenant"]
 cover_image: /lore/rite.png
-author: Luna Midori
+author: Riley Midori
 date: 2026-02-12
 game: celestial-covenant
 story_order: 3

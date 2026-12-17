@@ -3,7 +3,7 @@ title: "W.E.A.V.E. System Log: Sangre y Lux Residua, Scene Control and Case Secu
 summary: "W.E.A.V.E. stabilizes Riley after the box dissolves, assists Echo, moves the cruiser, and seals the case into Riley's bag."
 tags: [lore, "archive-moments", "weave"]
 cover_image: /lore/w-e-a-v-e-post-proelium.png
-author: Luna Midori
+author: Riley Midori
 date: 2026-05-22
 game: archive-moments
 story_order: 21

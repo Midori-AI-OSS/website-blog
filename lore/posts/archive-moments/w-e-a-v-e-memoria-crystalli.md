@@ -3,7 +3,7 @@ title: "W.E.A.V.E. System Log: Memoria Crystalli, Reduced Visibility"
 summary: "W.E.A.V.E.'s system log of a church clone attack, from dispersed bismuth arrival and vehicle routing to reduced-visibility watchkeeping and Layer 3 grounding while Riley, Luna, and Echo recover."
 tags: [lore, "archive-moments", "weave"]
 cover_image: /lore/w-e-a-v-e-memoria-crystalli.png
-author: Luna Midori
+author: Riley Midori
 date: 2026-04-06
 game: archive-moments
 story_order: 7

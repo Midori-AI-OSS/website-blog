@@ -3,7 +3,7 @@ title: "Memoria Crystalli, Blood in the Bismuth Light"
 summary: "Echo’s first-person account of a drive-by, a violet entity, and a church full of stolen faces, where protecting Riley and Luna comes at a cost she keeps paying."
 tags: [lore, "archive-moments", "echo"]
 cover_image: /lore/echo-memoria-crystalli.png
-author: Luna Midori
+author: Riley Midori
 date: 2026-04-06
 game: archive-moments
 story_order: 4

@@ -3,7 +3,7 @@ title: "Sangre y Lux Residua, One Thing at a Time"
 summary: "Echo is treated through hospital intake, keeps vigil at Riley's bedside overnight, and tries to contribute when the fight is recounted."
 tags: [lore, "archive-moments", "echo"]
 cover_image: /lore/echo-sangre-y-lux-residua.png
-author: Luna Midori
+author: Riley Midori
 date: 2026-06-01
 game: archive-moments
 story_order: 26

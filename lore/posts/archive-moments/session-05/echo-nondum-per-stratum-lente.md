@@ -3,7 +3,7 @@ title: "Nondum Per Stratum Lente, what have you done"
 summary: "Echo comes back from the MRI slower, and sends a message through Weave, sees what Riley has been carrying."
 tags: [lore, "archive-moments", "echo"]
 cover_image: /lore/echo-nondum-per-stratum-lente.png
-author: Luna Midori
+author: Riley Midori
 date: 2026-06-25
 game: archive-moments
 story_order: 36

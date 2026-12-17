@@ -3,7 +3,7 @@ title: "Sangre y Lux Residua, Not Peace, Just What We Had."
 summary: "Luna moves weapons out of intake, guards Riley's needle trigger, stays through the first room, and briefs Trooper Hensley."
 tags: [lore, "archive-moments", "luna"]
 cover_image: /lore/luna-sangre-y-lux-residua.png
-author: Luna Midori
+author: Riley Midori
 date: 2026-06-01
 game: archive-moments
 story_order: 28
