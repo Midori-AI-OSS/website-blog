@@ -3,7 +3,7 @@ title: "Lux Maboroshi, No Room for This Mistake"
 summary: "From the Malibu to the cratered road — Leo puts his body between the clone and his people, watches his healing fall apart midair, and stands back up broken."
 tags: [lore, "archive-moments", "leo"]
 cover_image: /lore/leo-lux-maboroshi.png
-author: Luna Midori
+author: Riley Midori
 date: 2026-05-08
 game: archive-moments
 story_order: 15
