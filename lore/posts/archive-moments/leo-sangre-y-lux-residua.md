@@ -3,7 +3,7 @@ title: "Sangre y Lux Residua, The People Who Stayed"
 summary: "Leo reaches Washington Regional, has his wrist treated, stays in Riley's room, and helps brief Trooper Hensley."
 tags: [lore, "archive-moments", "leo"]
 cover_image: /lore/leo-sangre-y-lux-residua.png
-author: Luna Midori
+author: Riley Midori
 date: 2026-06-01
 game: archive-moments
 story_order: 27
