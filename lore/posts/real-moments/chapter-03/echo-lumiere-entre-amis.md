@@ -3,7 +3,7 @@ title: "Lumière Entre Amis, Oh, Goodness"
 summary: "Echo finishes work at Farmington High and talks with James about his workshop and new focus-building lab on the ride home."
 tags: [lore, "real-moments", "echo"]
 cover_image: /lore/real-moments/lumiere-entre-amis/00-echo-cover.png
-author: Luna Midori
+author: Riley Midori
 date: 2026-12-16
 game: real-moments
 story_order: 4
