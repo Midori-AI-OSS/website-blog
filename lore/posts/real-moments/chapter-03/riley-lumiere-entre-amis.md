@@ -3,7 +3,7 @@ title: "Lumière Entre Amis, Oh, Thank Fuck"
 summary: "Riley works through an afternoon of audio and contract experiments at the dining table before talk turns to Vexia."
 tags: [lore, "real-moments", "riley"]
 cover_image: /lore/real-moments/lumiere-entre-amis/00-riley-cover.png
-author: Luna Midori
+author: Riley Midori
 date: 2026-12-16
 game: real-moments
 story_order: 3
