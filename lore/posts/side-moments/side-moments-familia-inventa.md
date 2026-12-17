@@ -6,7 +6,7 @@ cover_image: /lore/side-moments-covers/side-moments-cookie.png
 author: Riley Midori
 date: 2026-06-17
 game: side-moments
-story_order: 2
+story_order: 1
 password: matthew-schwartz
 password_hint: "the person whom gave you this links name, lowercase, - for the space"
 ---

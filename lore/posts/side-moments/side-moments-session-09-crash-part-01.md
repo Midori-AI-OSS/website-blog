@@ -6,7 +6,7 @@ cover_image: /lore/side-moments-covers/side-moments-session-09-crash-part-01.png
 author: Riley Midori
 date: 2026-11-19
 game: side-moments
-story_order: 7
+story_order: 3
 ---
 
 > **Trigger Warning:** This Side Moment follows Luna in first person through a serious road collision, a gun threat, visible injuries, and the first moments of emergency response. Readers who find immersive accident scenes or sudden violence uncomfortable may prefer to skip this installment.

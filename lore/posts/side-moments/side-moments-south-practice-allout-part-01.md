@@ -6,7 +6,7 @@ cover_image: /lore/side-moments-covers/side-moments-south-practice-allout-part-0
 author: Riley Midori
 date: 2026-11-19
 game: side-moments
-story_order: 10
+story_order: 6
 ---
 
 By noon, nearly six hundred students had filled the temporary stands around the South Practice Field. The rain had stopped the night before. Sunlight caught on the wet grass, and every few minutes somebody in the front row had to move a bag or a drink to let another person through.

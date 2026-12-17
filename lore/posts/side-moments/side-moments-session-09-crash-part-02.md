@@ -6,7 +6,7 @@ cover_image: /lore/side-moments-covers/side-moments-session-09-crash-part-02.png
 author: Riley Midori
 date: 2026-11-19
 game: side-moments
-story_order: 8
+story_order: 4
 ---
 
 > **Trigger Warning:** This Side Moment stays with Luna during a difficult rescue from a damaged vehicle. It includes bleeding and severe injuries, fear around being approached or touched, and close descriptions of emergency responders trying to help. Readers who find intense rescue scenes uncomfortable may prefer to skip this installment.

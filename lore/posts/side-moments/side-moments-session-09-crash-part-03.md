@@ -6,7 +6,7 @@ cover_image: /lore/side-moments-covers/side-moments-session-09-crash-part-03.png
 author: Riley Midori
 date: 2026-11-19
 game: side-moments
-story_order: 9
+story_order: 5
 ---
 
 > **Trigger Warning:** This Side Moment follows Luna through medical stabilization and ambulance transport, including being secured for travel and separated from people she wants to stay near. Readers who find emergency medical care or enforced separation distressing may prefer to skip this installment.

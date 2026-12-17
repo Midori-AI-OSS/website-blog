@@ -6,7 +6,7 @@ cover_image: /lore/side-moments-covers/side-moments-weave-interviews-odium-and-r
 author: Riley Midori
 date: 2026-06-30
 game: side-moments
-story_order: 5
+story_order: 2
 password: hate
 password_hint: "the four-letter word this story is about overcoming, lowercase"
 ---

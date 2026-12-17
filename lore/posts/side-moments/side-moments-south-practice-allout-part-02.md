@@ -6,7 +6,7 @@ cover_image: /lore/side-moments-covers/side-moments-south-practice-allout-part-0
 author: Riley Midori
 date: 2026-11-19
 game: side-moments
-story_order: 11
+story_order: 7
 ---
 
 ## Leo and Weave
