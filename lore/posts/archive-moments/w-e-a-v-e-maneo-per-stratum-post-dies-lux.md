@@ -3,7 +3,7 @@ title: "W.E.A.V.E. System Log: Sangre y Lux Residua, Layer 1 Contact Established
 summary: "W.E.A.V.E. tracks the waiting days, admits fear after Echo breaks, manages the eye-opening exam, and establishes Layer 1 contact with Riley."
 tags: [lore, "archive-moments", "weave"]
 cover_image: /lore/w-e-a-v-e-maneo-per-stratum-post-dies-lux.png
-author: Luna Midori
+author: Riley Midori
 date: 2026-06-05
 game: archive-moments
 story_order: 34
