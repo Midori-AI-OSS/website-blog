@@ -3,7 +3,7 @@ title: "Memoria Crystalli, Keep Moving, Don’t Stop"
 summary: "Riley’s first-person account of the drive-by and the church fight, where survival means staying between Echo and the threat, then standing back up when the copies start talking with stolen faces."
 tags: [lore, "archive-moments", "riley"]
 cover_image: /lore/riley-memoria-crystalli.png
-author: Luna Midori
+author: Riley Midori
 date: 2026-04-06
 game: archive-moments
 story_order: 3
