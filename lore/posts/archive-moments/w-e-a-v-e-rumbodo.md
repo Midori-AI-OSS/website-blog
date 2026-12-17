@@ -3,7 +3,7 @@ title: "W.E.A.V.E. System Log: Anomaly Stack en Route to Thorncrown"
 summary: "W.E.A.V.E.'s first-person system log of reduced-visibility roadside support, dual-location coordination at the Midori house, variant copy planning, shutdown and morning reboot, and convoy approach toward active combat at Thorncrown."
 tags: [lore, "archive-moments", "weave"]
 cover_image: /lore/w-e-a-v-e-rumbodo.png
-author: Luna Midori
+author: Riley Midori
 date: 2026-04-22
 game: archive-moments
 story_order: 12
