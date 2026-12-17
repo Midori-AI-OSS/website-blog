@@ -3,7 +3,7 @@ title: "W.E.A.V.E. System Log: Spes Falsa, my humans filled the gap I did not kn
 summary: "W.E.A.V.E. floats beside Riley through the tunnel, negotiates what stays private and what crosses to the room, and relays only what Riley permits."
 tags: [lore, "archive-moments", "weave"]
 cover_image: /lore/w-e-a-v-e-spes-falsa.png
-author: Luna Midori
+author: Riley Midori
 date: 2026-08-01
 game: archive-moments
 story_order: 44
