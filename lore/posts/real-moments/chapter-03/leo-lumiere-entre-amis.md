@@ -3,7 +3,7 @@ title: "Lumière Entre Amis, What Did You See?"
 summary: "While grading student reports, Leo finds his thoughts returning to the group's experience with Vexia."
 tags: [lore, "real-moments", "leo"]
 cover_image: /lore/real-moments/lumiere-entre-amis/00-leo-cover.png
-author: Luna Midori
+author: Riley Midori
 date: 2026-12-16
 game: real-moments
 story_order: 5
