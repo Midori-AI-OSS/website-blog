@@ -3,7 +3,7 @@ title: "Spes Falsa, the crystals don't explain this"
 summary: "Leo holds Luna through the night, his wrist hurting, and keeps watch over the room as the fifth morning arrives."
 tags: [lore, "archive-moments", "leo"]
 cover_image: /lore/leo-spes-falsa.png
-author: Luna Midori
+author: Riley Midori
 date: 2026-08-01
 game: archive-moments
 story_order: 42
