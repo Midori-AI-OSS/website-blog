@@ -207,12 +207,6 @@ export default function HomePageClient({
               icon: <Play />,
               link: 'https://io.midori-ai.xyz/agent-runner/',
             },
-            {
-              title: 'Carly',
-              desc: 'An advanced conversational research project.',
-              icon: <MessageSquare />,
-              link: 'https://io.midori-ai.xyz/about-us/carly-api/',
-            },
           ].map((project, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: static display list, order never changes
             <Grid key={i} xs={12} sm={6} md={4}>
