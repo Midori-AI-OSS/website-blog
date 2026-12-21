@@ -268,7 +268,7 @@ def _main() -> int:
         if not audio_infos or any(info[:3] != audio_infos[0][:3] for info in audio_infos):
             raise ValueError("All statement recordings and interludes must share sample rate, bit depth, and channels")
         sample_rate, channels, subtype, _ = audio_infos[0]
-        for index, (_, _, _, entry, _) in enumerate(segments):
+        for index, (_, _, entry, _) in enumerate(segments):
             transition_ms = entry.get("transition_after_ms", 0)
             if (
                 not isinstance(transition_ms, int)
@@ -313,8 +313,9 @@ def _main() -> int:
             "statements": statements,
             "interludes": interludes,
         }
+        reused_count = sum(1 for order in matches if order not in replacements)
         print(
-            f"Reconciled {len(statements)} statements: {len(matches) - len(replacements)} reused, "
+            f"Reconciled {len(statements)} statements: {reused_count} reused, "
             f"{len(replacements)} replaced, {len(removed)} removed; "
             f"preserved {len(interludes)} interlude(s)."
         )

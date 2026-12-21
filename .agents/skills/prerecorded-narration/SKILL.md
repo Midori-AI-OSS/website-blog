@@ -4,19 +4,34 @@ Use this workflow to add or maintain lossless statement recordings for a Blog or
 
 ## Export the current speech document
 
-From the repository root, export the canonical speech text, fictional-language spans, UTF-16 offsets, and content fingerprint:
+From the repository root, use `scripts/dev-container.sh exec` for the commands below. Export the canonical speech text, fictional-language spans, UTF-16 offsets, and content fingerprint:
 
 ```sh
-bun run narration:export -- blog <post-slug> --output /tmp/speech-document.json
-bun run narration:export -- lore <post-slug> --output /tmp/speech-document.json
+scripts/dev-container.sh exec bun run narration:export -- blog <post-slug> --output /tmp/speech-document.json
+scripts/dev-container.sh exec bun run narration:export -- lore <post-slug> --output /tmp/speech-document.json
 ```
 
 The slug is the post filename without `.md`. TTS fixture posts are also available as `blog-prerecorded-tts-test` and `lore-prerecorded-tts-test`.
 
+## Prepare the local tool environment
+
+From the repository root, install the small prerecorded-narration environment:
+
+```sh
+scripts/dev-container.sh exec env \
+  UV_PROJECT_ENVIRONMENT=/tmp/website-blog-prerecorded-narration-venv \
+  uv sync --project tts/narration-tools
+```
+
+This environment contains `soundfile` for the prepare, split, and validation tools. It does not install the speech-synthesis runtime or download a speech model.
+
 List the current statement order before recording. The printed text and order define the filenames:
 
 ```sh
-uv run --directory tts python prepare_narration.py \
+scripts/dev-container.sh exec env \
+  UV_PROJECT_ENVIRONMENT=/tmp/website-blog-prerecorded-narration-venv \
+  uv run --project tts/narration-tools \
+  python tts/prepare_narration.py \
   --document /tmp/speech-document.json --list-statements
 ```
 
@@ -36,7 +51,10 @@ For a continuous imported narration, review each statement boundary in an audio 
 There must be one more boundary than statements. The first is sample `0`, the last is the source's complete sample count, and each boundary must increase. Correct the boundary list after listening through the cut points, then split without changing sample rate, channels, or PCM bit depth:
 
 ```sh
-uv run --directory tts python split_narration.py \
+scripts/dev-container.sh exec env \
+  UV_PROJECT_ENVIRONMENT=/tmp/website-blog-prerecorded-narration-venv \
+  uv run --project tts/narration-tools \
+  python tts/split_narration.py \
   --document /tmp/speech-document.json \
   --source /tmp/continuous.flac \
   --alignment /tmp/alignment.json \
@@ -48,7 +66,10 @@ uv run --directory tts python split_narration.py \
 Place new or replacement recordings in a directory using the current statement filenames, then run a dry run:
 
 ```sh
-uv run --directory tts python prepare_narration.py \
+scripts/dev-container.sh exec env \
+  UV_PROJECT_ENVIRONMENT=/tmp/website-blog-prerecorded-narration-venv \
+  uv run --project tts/narration-tools \
+  python tts/prepare_narration.py \
   --document /tmp/speech-document.json \
   --recordings /tmp/new-recordings
 ```
@@ -80,7 +101,7 @@ Relative interlude file paths are resolved from the options file. Supported inte
 Run the repository validator before committing:
 
 ```sh
-bun run validate:narration
+scripts/dev-container.sh exec bun run validate:narration
 ```
 
 It checks every `blog/audio/<slug>` and `lore/audio/<slug>` package against the current post and TTS test fixtures, decodes every FLAC, checks statement coverage, UTF-16 ranges, fictional-language metadata, source hashes, file order, and interlude placement. The same validator runs in CI.
