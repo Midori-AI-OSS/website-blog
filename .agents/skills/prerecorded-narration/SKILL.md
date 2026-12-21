@@ -22,8 +22,6 @@ UV_PROJECT_ENVIRONMENT=/tmp/website-blog-prerecorded-narration-venv \
   uv sync --project tts/narration-tools
 ```
 
-This environment contains `soundfile` for the prepare, split, and validation tools. It does not install the speech-synthesis runtime or download a speech model.
-
 List the current statement order before recording. The printed text and order define the filenames:
 
 ```sh
