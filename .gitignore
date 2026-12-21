@@ -40,7 +40,6 @@ next-env.d.ts
 # Python / uv
 tts/.venv/
 tts/.python-version
-tts/uv.lock
-/tts/narration-tools/uv.lock
+uv.lock
 __pycache__/
 *.pyc
