@@ -61,11 +61,18 @@ const records = await Promise.all([
   ),
 ]);
 
-const child = Bun.spawn(['uv', 'run', '--directory', 'tts', 'python', 'validate_narration.py'], {
-  stdin: 'pipe',
-  stdout: 'pipe',
-  stderr: 'pipe',
-});
+const child = Bun.spawn(
+  ['uv', 'run', '--project', 'tts/narration-tools', 'python', 'tts/validate_narration.py'],
+  {
+    env: {
+      ...process.env,
+      UV_PROJECT_ENVIRONMENT: '/tmp/website-blog-prerecorded-narration-venv',
+    },
+    stdin: 'pipe',
+    stdout: 'pipe',
+    stderr: 'pipe',
+  },
+);
 child.stdin.write(JSON.stringify(records));
 child.stdin.end();
 

@@ -38,8 +38,8 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
 next-env.d.ts
 
 # Python / uv
-tts/.venv/
-tts/.python-version
-tts/uv.lock
+.venv/
+*.python-version
+uv.lock
 __pycache__/
 *.pyc
