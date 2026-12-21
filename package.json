@@ -20,7 +20,7 @@
     "@types/react": "^19.2.8",
     "@types/react-dom": "^19.2.3",
     "@types/sharp": "^0.32.0",
-    "happy-dom": "^20.9.0",
+    "happy-dom": "^21.0.4",
     "tsx": "^4.21.0"
   },
   "peerDependencies": {
