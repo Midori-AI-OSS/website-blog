@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { Window } from 'happy-dom';
+import { type HTMLDivElement as HappyDOMDivElement, Window } from 'happy-dom';
 import {
   AppRouterContext,
   type AppRouterInstance,
@@ -7,12 +7,13 @@ import {
 import { PathnameContext } from 'next/dist/shared/lib/hooks-client-context.shared-runtime';
 import { act, type ReactNode, useLayoutEffect } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { createFetchMock } from '@/lib/test-utils/mockFetch';
 import { PageReadinessProvider, usePageReadiness } from '../PageReadinessProvider';
 import PageTransitionProvider from '../PageTransitionProvider';
 import { RadioAvailabilityGate, RadioAvailabilityProvider } from './RadioAvailabilityProvider';
 
 let testWindow: Window;
-let container: HTMLDivElement;
+let container: HappyDOMDivElement;
 let root: Root;
 let originalFetch: typeof globalThis.fetch;
 let originalWindow: typeof globalThis.window;
@@ -43,6 +44,7 @@ function AppRouterHarness({
   onReplace?: (href: string) => void;
 }) {
   const router: AppRouterInstance = {
+    bfcacheId: 'test-route',
     back: () => undefined,
     forward: () => undefined,
     refresh: () => undefined,
@@ -82,7 +84,7 @@ async function flushEffects(): Promise<void> {
 
 beforeEach(() => {
   testWindow = new Window({ url: 'http://localhost:3000/radio' });
-  testWindow.matchMedia = (() => ({ matches: true })) as typeof testWindow.matchMedia;
+  testWindow.matchMedia = (() => ({ matches: true })) as unknown as typeof testWindow.matchMedia;
   originalFetch = globalThis.fetch;
   originalWindow = globalThis.window;
   originalDocument = globalThis.document;
@@ -90,36 +92,38 @@ beforeEach(() => {
   originalNode = globalThis.Node;
   originalHTMLElement = globalThis.HTMLElement;
   originalMutationObserver = globalThis.MutationObserver;
-  globalThis.window = testWindow as unknown as Window & typeof globalThis;
-  globalThis.document = testWindow.document;
-  globalThis.navigator = testWindow.navigator;
-  globalThis.Node = testWindow.Node;
-  globalThis.HTMLElement = testWindow.HTMLElement;
-  globalThis.MutationObserver = testWindow.MutationObserver;
-  (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
+  const testGlobals = globalThis as unknown as Record<string, unknown>;
+  testGlobals.window = testWindow;
+  testGlobals.document = testWindow.document;
+  testGlobals.navigator = testWindow.navigator;
+  testGlobals.Node = testWindow.Node;
+  testGlobals.HTMLElement = testWindow.HTMLElement;
+  testGlobals.MutationObserver = testWindow.MutationObserver;
+  testGlobals.IS_REACT_ACT_ENVIRONMENT = true;
   container = testWindow.document.createElement('div');
   testWindow.document.body.append(container);
-  root = createRoot(container);
+  root = createRoot(container as unknown as Element);
 });
 
 afterEach(async () => {
   await act(async () => root.unmount());
   globalThis.fetch = originalFetch;
-  globalThis.window = originalWindow;
-  globalThis.document = originalDocument;
-  globalThis.navigator = originalNavigator;
-  globalThis.Node = originalNode;
-  globalThis.HTMLElement = originalHTMLElement;
-  globalThis.MutationObserver = originalMutationObserver;
+  const testGlobals = globalThis as unknown as Record<string, unknown>;
+  testGlobals.window = originalWindow;
+  testGlobals.document = originalDocument;
+  testGlobals.navigator = originalNavigator;
+  testGlobals.Node = originalNode;
+  testGlobals.HTMLElement = originalHTMLElement;
+  testGlobals.MutationObserver = originalMutationObserver;
 });
 
 describe('RadioAvailabilityProvider health startup', () => {
   test('shows the gate after the initial cached health response is online', async () => {
     let requests = 0;
-    globalThis.fetch = (() => {
+    globalThis.fetch = createFetchMock(() => {
       requests += 1;
       return Promise.resolve(successResponse());
-    }) as typeof fetch;
+    });
 
     await act(async () => {
       root.render(
@@ -153,11 +157,11 @@ describe('RadioAvailabilityProvider health startup', () => {
       return 1 as unknown as ReturnType<typeof setInterval>;
     }) as typeof testWindow.setInterval;
     testWindow.clearInterval = (() => undefined) as typeof testWindow.clearInterval;
-    globalThis.fetch = (() => {
+    globalThis.fetch = createFetchMock(() => {
       const response = responses[requests];
       requests += 1;
       return Promise.resolve(response ?? new Response('{}', { status: 502 }));
-    }) as typeof fetch;
+    });
 
     try {
       await act(async () => {
@@ -191,10 +195,10 @@ describe('RadioAvailabilityProvider health startup', () => {
   test('redirects the radio page when boot health fails', async () => {
     const replacements: string[] = [];
     let requests = 0;
-    globalThis.fetch = (() => {
+    globalThis.fetch = createFetchMock(() => {
       requests += 1;
       return Promise.resolve(new Response('{}', { status: 502 }));
-    }) as typeof fetch;
+    });
 
     await act(async () => {
       root.render(

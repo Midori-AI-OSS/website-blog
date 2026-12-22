@@ -122,9 +122,13 @@ export function usePageTransitionLifecycle({
         try {
           router[mode](href, { scroll: current.scroll });
         } catch {
-          // Catch inside React's transition so the original page stays available.
-          setNavigationTransitionActive(false);
-          publish('idle');
+          // React keeps updates in this callback inside the transition. Defer recovery until
+          // that context has ended so a thrown navigation unlocks the current page promptly.
+          queueMicrotask(() => {
+            if (navigation.current.id !== id || navigation.current.phase !== 'waiting') return;
+            setNavigationTransitionActive(false);
+            publish('idle');
+          });
         }
       });
     },

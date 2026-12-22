@@ -21,6 +21,12 @@ class ControlledImage {
   }
 }
 
+function getImage(index: number): ControlledImage {
+  const image = images[index];
+  if (!image) throw new Error(`Expected image ${index}`);
+  return image;
+}
+
 beforeEach(() => {
   images = [];
   synchronousLoad = false;
@@ -46,7 +52,7 @@ describe('radio image preloading', () => {
 
   test('reuses successfully loaded artwork on subsequent calls', async () => {
     const first = preloadImage('/art/cached.png');
-    images[0].onload?.();
+    getImage(0).onload?.();
     expect(await first).toBe(true);
     const second = preloadImage('/art/cached.png');
     const count = images.length;
@@ -57,10 +63,10 @@ describe('radio image preloading', () => {
 
   test('a failed load can be retried by a later artwork request', async () => {
     const first = preloadImage('/art/retry.png');
-    images[0].onerror?.();
+    getImage(0).onerror?.();
     expect(await first).toBe(false);
     const second = preloadImage('/art/retry.png');
-    images[1].onload?.();
+    getImage(1).onload?.();
     expect(await second).toBe(true);
     expect(images.length).toBe(2);
   });
@@ -73,7 +79,7 @@ describe('radio image preloading', () => {
   test('timeout settles all consumers and ignores a late image event', async () => {
     const first = preloadImage('/art/timed-out.png', 5);
     const second = preloadImage('/art/timed-out.png', 5);
-    const lateLoad = images[0].onload;
+    const lateLoad = getImage(0).onload;
     expect(await Promise.all([first, second])).toEqual([false, false]);
     lateLoad?.();
     const retry = preloadImage('/art/timed-out.png');

@@ -27,6 +27,7 @@ describe('BlogArchiveClient initial rendering', () => {
       ],
     }));
     const router = {
+      bfcacheId: 'test-route',
       back() {},
       forward() {},
       refresh() {},

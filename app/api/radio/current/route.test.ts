@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from 'bun:test';
+import { createFetchMock } from '@/lib/test-utils/mockFetch';
 import { GET } from './route';
 
 const originalFetch = globalThis.fetch;
@@ -55,7 +56,7 @@ describe('/api/radio/current', () => {
   test('fetches fresh upstream metadata for later requests', async () => {
     let upstreamFetchCount = 0;
 
-    globalThis.fetch = (() => {
+    globalThis.fetch = createFetchMock(() => {
       upstreamFetchCount += 1;
 
       return Promise.resolve(
@@ -66,7 +67,7 @@ describe('/api/radio/current', () => {
           status: 200,
         }),
       );
-    }) as typeof fetch;
+    });
 
     const firstResponse = await GET(createRequest('main'));
     const secondResponse = await GET(createRequest('main'));

@@ -1,12 +1,16 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { Window } from 'happy-dom';
+import {
+  type HTMLCanvasElement as HappyDOMCanvasElement,
+  type HTMLDivElement as HappyDOMDivElement,
+  Window,
+} from 'happy-dom';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 
 import VibesCanvas, { buildVibeScene } from './VibesCanvas';
 
 let testWindow: Window;
-let container: HTMLDivElement;
+let container: HappyDOMDivElement;
 let root: Root;
 let rafCallbacks: Array<FrameRequestCallback> = [];
 let rafIdCounter = 0;
@@ -78,7 +82,7 @@ function installDom() {
     addEventListener: () => {},
     removeEventListener: () => {},
     dispatchEvent: () => false,
-  })) as typeof testWindow.matchMedia;
+  })) as unknown as typeof testWindow.matchMedia;
 
   testWindow.matchMedia = matchMedia;
   testWindow.scrollTo = () => {};
@@ -120,8 +124,12 @@ function installDom() {
     if (type === 'visibilitychange' && typeof handler === 'function') {
       visibilityHandlers.push(handler as () => void);
     }
-    return origAddEventListener.call(testWindow.document, type, handler);
-  }) as typeof testWindow.document.addEventListener;
+    return origAddEventListener.call(
+      testWindow.document,
+      type,
+      handler as unknown as Parameters<typeof origAddEventListener>[1],
+    );
+  }) as unknown as typeof testWindow.document.addEventListener;
 
   testWindow.document.removeEventListener = ((
     type: string,
@@ -131,8 +139,12 @@ function installDom() {
       const idx = visibilityHandlers.indexOf(handler as () => void);
       if (idx >= 0) visibilityHandlers.splice(idx, 1);
     }
-    return origRemoveEventListener.call(testWindow.document, type, handler);
-  }) as typeof testWindow.document.removeEventListener;
+    return origRemoveEventListener.call(
+      testWindow.document,
+      type,
+      handler as unknown as Parameters<typeof origRemoveEventListener>[1],
+    );
+  }) as unknown as typeof testWindow.document.removeEventListener;
 }
 
 function restoreDom() {
@@ -187,9 +199,9 @@ beforeEach(() => {
   visibilityHandlers = [];
   MockResizeObserver._instances = [];
 
-  container = testWindow.document.createElement('div') as unknown as HTMLDivElement;
-  testWindow.document.body.appendChild(container as unknown as Node);
-  root = createRoot(container);
+  container = testWindow.document.createElement('div');
+  testWindow.document.body.appendChild(container);
+  root = createRoot(container as unknown as Element);
 });
 
 afterEach(async () => {
@@ -286,9 +298,9 @@ describe('VibesCanvas lifecycle', () => {
 
   test('handles rapid mount-unmount without leaking', async () => {
     for (let i = 0; i < 5; i++) {
-      const c = testWindow.document.createElement('div') as unknown as HTMLDivElement;
-      testWindow.document.body.appendChild(c as unknown as Node);
-      root = createRoot(c);
+      const c = testWindow.document.createElement('div');
+      testWindow.document.body.appendChild(c);
+      root = createRoot(c as unknown as Element);
       await render({ ...defaultProps, seed: `seed-${i}` });
 
       await act(async () => {
@@ -352,7 +364,7 @@ describe('VibesCanvas reduced motion', () => {
 describe('buildVibeScene determinism', () => {
   test('same props produce a valid canvas across remounts', async () => {
     await render();
-    const c1 = container.querySelector('canvas') as HTMLCanvasElement;
+    const c1 = container.querySelector<HappyDOMCanvasElement>('canvas');
     expect(c1).not.toBeNull();
     // Canvas element exists (proves buildVibeScene didn't throw)
 
@@ -362,12 +374,12 @@ describe('buildVibeScene determinism', () => {
     });
     container.remove();
 
-    const c2Container = testWindow.document.createElement('div') as unknown as HTMLDivElement;
-    testWindow.document.body.appendChild(c2Container as unknown as Node);
-    root = createRoot(c2Container);
+    const c2Container = testWindow.document.createElement('div');
+    testWindow.document.body.appendChild(c2Container);
+    root = createRoot(c2Container as unknown as Element);
     container = c2Container;
     await render();
-    const c2 = container.querySelector('canvas') as HTMLCanvasElement;
+    const c2 = container.querySelector<HappyDOMCanvasElement>('canvas');
     expect(c2).not.toBeNull();
   });
 });
@@ -455,7 +467,7 @@ describe('getStableSceneSize', () => {
     expect(typeof mod.getStableSceneSize).toBe('function');
 
     const el = testWindow.document.createElement('div');
-    testWindow.document.body.appendChild(el as unknown as Node);
+    testWindow.document.body.appendChild(el);
 
     Object.defineProperty(el, 'getBoundingClientRect', {
       value: () => ({ width: 800, height: 600, top: 0, left: 0, bottom: 600, right: 800 }),

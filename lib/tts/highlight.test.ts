@@ -6,7 +6,7 @@ import { deriveSpeechDocument } from './speechDocument';
 function createRoot(html: string, reducedMotion = false) {
   const window = new Window();
   window.SyntaxError = SyntaxError;
-  window.matchMedia = (() => ({ matches: reducedMotion })) as typeof window.matchMedia;
+  window.matchMedia = (() => ({ matches: reducedMotion })) as unknown as typeof window.matchMedia;
   const root = window.document.createElement('div');
   root.innerHTML = html;
   window.document.body.append(root);

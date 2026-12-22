@@ -1,7 +1,12 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { Window } from 'happy-dom';
+import {
+  type HTMLDivElement as HappyDOMDivElement,
+  type Element as HappyDOMElement,
+  Window,
+} from 'happy-dom';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { createFetchMock } from '@/lib/test-utils/mockFetch';
 import {
   TTS_CACHE_VERSION,
   TTS_OFFSET_UNIT,
@@ -31,7 +36,7 @@ const TEST_CONTENT_HASH = await hashSpeechDocument(TEST_DOCUMENT);
 const TEST_PACKAGE_HASH = 'b'.repeat(64);
 
 let testWindow: Window;
-let container: HTMLDivElement;
+let container: HappyDOMDivElement;
 let root: Root;
 let lastAudio: MockAudio | null = null;
 let intervalCallback: (() => void) | null = null;
@@ -147,7 +152,7 @@ function installDom() {
     addEventListener: () => {},
     removeEventListener: () => {},
     dispatchEvent: () => false,
-  })) as typeof testWindow.matchMedia;
+  })) as unknown as typeof testWindow.matchMedia;
   testWindow.scrollTo = () => {};
 
   URL.createObjectURL = (() => {
@@ -185,8 +190,7 @@ function wavResponse() {
 
 function setFetchMock(handler: (url: string, init?: RequestInit) => Promise<Response> | Response) {
   originalGlobals.set('fetch', globalThis.fetch);
-  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) =>
-    handler(String(input), init)) as typeof fetch;
+  globalThis.fetch = createFetchMock(async (input, init) => handler(String(input), init));
 }
 
 async function flushEffects() {
@@ -276,9 +280,9 @@ function getVisibleReadyButton(label: 'Play' | 'Pause' | 'Stop') {
   );
 }
 
-function getAllElements(rootElement: Element) {
-  const elements: Element[] = [];
-  const stack: Element[] = [rootElement];
+function getAllElements(rootElement: HappyDOMElement) {
+  const elements: HappyDOMElement[] = [];
+  const stack: HappyDOMElement[] = [rootElement];
 
   while (stack.length > 0) {
     const current = stack.pop();
@@ -354,12 +358,12 @@ beforeEach(() => {
 
   container = testWindow.document.createElement('div');
   testWindow.document.body.appendChild(container);
-  root = createRoot(container);
+  root = createRoot(container as unknown as Element);
 
   globalThis.setInterval = ((handler: TimerHandler) => {
     intervalCallback = typeof handler === 'function' ? (handler as () => void) : null;
     return 1 as unknown as ReturnType<typeof setInterval>;
-  }) as typeof setInterval;
+  }) as unknown as typeof setInterval;
 
   globalThis.clearInterval = (() => {
     clearIntervalCalls += 1;
@@ -694,7 +698,7 @@ describe('TtsPlayer', () => {
   });
 
   test('reports exact statement offsets from a completed timing manifest', async () => {
-    const highlights: Array<{ start: number; end: number; precision: string } | null> = [];
+    const highlights: Array<TtsHighlightRange | null> = [];
     setFetchMock(async (url) => {
       if (url.includes('/api/tts/status')) {
         return jsonResponse(
@@ -837,7 +841,7 @@ describe('TtsPlayer', () => {
   });
 
   test('reports the chunk range while progressive timing is not available yet', async () => {
-    const highlights: Array<{ start: number; end: number; precision: string } | null> = [];
+    const highlights: Array<TtsHighlightRange | null> = [];
     setFetchMock(async (url) => {
       if (url.includes('/api/tts/status')) return jsonResponse(payload('not_generated'));
       if (url.includes('/api/tts/generate?')) {
@@ -969,15 +973,16 @@ describe('TtsPlayer', () => {
       await waitForElement(() => getVisibleReadyButton('Play'), 'Expected ready controls'),
     ).not.toBeNull();
 
-    if (!lastAudio) {
+    const audio = lastAudio;
+    if (!audio) {
       throw new Error('Expected audio instance');
     }
 
     await act(async () => {
-      lastAudio.duration = Number.POSITIVE_INFINITY;
-      lastAudio.currentTime = Number.NaN;
-      lastAudio.dispatch('durationchange');
-      lastAudio.dispatch('timeupdate');
+      audio.duration = Number.POSITIVE_INFINITY;
+      audio.currentTime = Number.NaN;
+      audio.dispatch('durationchange');
+      audio.dispatch('timeupdate');
       await flushEffects();
     });
 
