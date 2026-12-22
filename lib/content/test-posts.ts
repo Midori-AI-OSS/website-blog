@@ -401,6 +401,12 @@ Normal story narration plays as speech.
 
 "This spoken line is highlighted as the reading continues," Luna said.
 
+This sentence stays audible before the image.
+
+{{image: /lore/placeholder.png}}
+
+This sentence stays audible after the image.
+
 Unmarked Celestial is not understood: <celestial>Celestial bells answer here.</celestial>
 
 Unmarked Abyssal is not understood: <abyssal>Abyssal whispers answer here.</abyssal>

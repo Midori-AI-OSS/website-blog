@@ -61,6 +61,7 @@ const EXCLUDED_CONTAINER_TYPES = new Set(['heading', 'table', 'tableRow', 'table
 const ASTERISK = /\*/g;
 const CURLY_DOUBLE_QUOTES = /[“”]/g;
 const EM_DASH = /—/g;
+const POST_IMAGE_TOKEN = /\{\{\s*image\s*:\s*[^}]+?\s*\}\}/gi;
 
 function normalizeRenderedProse(value: string): string {
   return value
@@ -252,7 +253,7 @@ function parseMarkdown(markdown: string): Root {
 }
 
 export function deriveSpeechDocument(markdown: string): SpeechDocument {
-  const prepared = preparePostMarkdown(markdown);
+  const prepared = preparePostMarkdown(markdown.replace(POST_IMAGE_TOKEN, ''));
   const collected: Array<{
     text: string;
     kind: SpeechParagraphKind;
