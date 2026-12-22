@@ -29,7 +29,7 @@
   "dependencies": {
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.1",
-    "@modelcontextprotocol/server": "^2.0.0",
+    "@modelcontextprotocol/server": "^2.6.0",
     "@mui/joy": "^5.0.0-beta.52",
     "@types/mdast": "^4.0.4",
     "@types/qrcode": "^1.5.6",
