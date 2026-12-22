@@ -55,6 +55,26 @@ ONLINE
     expect(document.paragraphs.at(-1)?.kind).toBe('layerone');
   });
 
+  test('omits raw and fingerprinted lore and shared image tokens from speech and hashing', async () => {
+    const fingerprint = 'a'.repeat(64);
+    const raw = deriveSpeechDocument(
+      'Before. {{image: /lore/story-cover.png}} Middle. {{image: /shared/the-story-luna-midori/scene-image.webp}} After.',
+    );
+    const fingerprinted = deriveSpeechDocument(
+      `Before. {{image: /lore/story-cover.png?v=${fingerprint}}} Middle. {{image: /shared/the-story-luna-midori/scene-image.webp?v=${fingerprint}}} After.`,
+    );
+
+    expect(raw.text).toBe('Before. Middle. After.');
+    expect(fingerprinted.text).toBe(raw.text);
+    for (const document of [raw, fingerprinted]) {
+      expect(document.text).not.toContain('/lore/story-cover.png');
+      expect(document.text).not.toContain('/shared/the-story-luna-midori/scene-image.webp');
+      expect(document.text).not.toContain('story cover');
+      expect(document.text).not.toContain('scene image');
+    }
+    expect(await hashSpeechDocument(raw)).toBe(await hashSpeechDocument(fingerprinted));
+  });
+
   test('removes every asterisk from spoken prose and Layer One text', () => {
     const document = deriveSpeechDocument(
       'Prose \\*signal\\* and 2 \\* 3.\n\n```layerone\n*stay* *not yet*\n```',
