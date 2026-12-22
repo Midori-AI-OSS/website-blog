@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from 'bun:test';
-
 import { resetRadioHealthManagerForTests } from '@/lib/radio/radioHealthManager';
+import { createFetchMock } from '@/lib/test-utils/mockFetch';
 import { GET as getRadioHealthRoute } from '../radio/health/route';
 import { OPTIONS, POST } from './route';
 
@@ -100,7 +100,7 @@ describe('/api/mcp', () => {
   });
 
   test('returns explicit radio upstream failures without inventing data', async () => {
-    globalThis.fetch = (() => Promise.reject(new Error('radio offline'))) as typeof fetch;
+    globalThis.fetch = createFetchMock(() => Promise.reject(new Error('radio offline')));
 
     const result = await callTool('get_radio_health', {});
 
@@ -338,11 +338,12 @@ describe('/api/mcp', () => {
       ),
     ];
     let upstreamFetches = 0;
-    globalThis.fetch = (() => {
+    globalThis.fetch = createFetchMock(() => {
       const response = responses[Math.min(upstreamFetches, responses.length - 1)];
       upstreamFetches += 1;
+      if (!response) throw new Error('No upstream health response is configured');
       return Promise.resolve(response);
-    }) as typeof fetch;
+    });
 
     const uiHealthResponse = await getRadioHealthRoute();
     const result = await callTool('get_radio_health', {});

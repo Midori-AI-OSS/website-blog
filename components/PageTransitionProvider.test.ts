@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { Window } from 'happy-dom';
+import {
+  type HTMLAnchorElement as HappyDOMAnchorElement,
+  type HTMLDivElement as HappyDOMDivElement,
+  Window,
+} from 'happy-dom';
 import {
   AppRouterContext,
   type AppRouterInstance,
@@ -19,7 +23,7 @@ import PageTransitionProvider, {
 } from './PageTransitionProvider';
 
 let testWindow: Window;
-let container: HTMLDivElement;
+let container: HappyDOMDivElement;
 let root: Root;
 let pushes: string[];
 let router: AppRouterInstance;
@@ -53,13 +57,19 @@ function ReadyShell() {
   return createElement('main', null, createElement('h1', null, 'Destination content'));
 }
 
-function TransitionHarness({ children, pathname }: { children: ReactNode; pathname: string }) {
+function TransitionHarness({
+  children = null,
+  pathname,
+}: {
+  children?: ReactNode;
+  pathname: string;
+}) {
   return createElement(
     AppRouterContext.Provider,
     { value: router },
     createElement(
       PathnameContext.Provider,
-      { value: pathname.split('?')[0] },
+      { value: pathname.split('?')[0] ?? '/' },
       createElement(
         SearchParamsContext.Provider,
         { value: new URLSearchParams(pathname.split('?')[1] ?? '') },
@@ -75,7 +85,7 @@ function TransitionHarness({ children, pathname }: { children: ReactNode; pathna
               createElement('a', { href: '/lore' }, 'Lore'),
               createElement('a', { href: '/blog' }, 'Blog'),
             ),
-            createElement(PageTransitionContent, null, children),
+            createElement(PageTransitionContent, { children }),
           ),
         ),
       ),
@@ -119,23 +129,25 @@ beforeEach(() => {
   originalHTMLElement = globalThis.HTMLElement;
   originalMutationObserver = globalThis.MutationObserver;
   originalActEnvironment = (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT;
-  globalThis.window = testWindow as unknown as Window & typeof globalThis;
-  globalThis.document = testWindow.document;
-  globalThis.navigator = testWindow.navigator;
-  globalThis.Node = testWindow.Node;
-  globalThis.Element = testWindow.Element;
-  globalThis.HTMLElement = testWindow.HTMLElement;
-  globalThis.MutationObserver = testWindow.MutationObserver;
-  (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
-  testWindow.matchMedia = (() => ({ matches: true })) as typeof testWindow.matchMedia;
+  const testGlobals = globalThis as unknown as Record<string, unknown>;
+  testGlobals.window = testWindow;
+  testGlobals.document = testWindow.document;
+  testGlobals.navigator = testWindow.navigator;
+  testGlobals.Node = testWindow.Node;
+  testGlobals.Element = testWindow.Element;
+  testGlobals.HTMLElement = testWindow.HTMLElement;
+  testGlobals.MutationObserver = testWindow.MutationObserver;
+  testGlobals.IS_REACT_ACT_ENVIRONMENT = true;
+  testWindow.matchMedia = (() => ({ matches: true })) as unknown as typeof testWindow.matchMedia;
   container = testWindow.document.createElement('div');
   testWindow.document.body.append(container);
-  root = createRoot(container);
+  root = createRoot(container as unknown as Element);
   pushes = [];
   replacements = [];
   destination = '/lore/post';
   replaceNavigation = false;
   router = {
+    bfcacheId: 'test-route',
     back: () => undefined,
     forward: () => undefined,
     refresh: () => undefined,
@@ -147,14 +159,15 @@ beforeEach(() => {
 
 afterEach(async () => {
   await act(async () => root.unmount());
-  globalThis.window = originalWindow;
-  globalThis.document = originalDocument;
-  globalThis.navigator = originalNavigator;
-  globalThis.Node = originalNode;
-  globalThis.Element = originalElement;
-  globalThis.HTMLElement = originalHTMLElement;
-  globalThis.MutationObserver = originalMutationObserver;
-  (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = originalActEnvironment;
+  const testGlobals = globalThis as unknown as Record<string, unknown>;
+  testGlobals.window = originalWindow;
+  testGlobals.document = originalDocument;
+  testGlobals.navigator = originalNavigator;
+  testGlobals.Node = originalNode;
+  testGlobals.Element = originalElement;
+  testGlobals.HTMLElement = originalHTMLElement;
+  testGlobals.MutationObserver = originalMutationObserver;
+  testGlobals.IS_REACT_ACT_ENVIRONMENT = originalActEnvironment;
 });
 
 describe('page transition destinations', () => {
@@ -213,8 +226,8 @@ describe('shared full-screen navigation lifecycle', () => {
   test('a primary navigation link can supersede a pending post without repeating its request', async () => {
     await settledPage();
     await clickNavigation();
-    await act(async () => container.querySelector<HTMLAnchorElement>('nav a')?.click());
-    await act(async () => container.querySelector<HTMLAnchorElement>('nav a')?.click());
+    await act(async () => container.querySelector<HappyDOMAnchorElement>('nav a')?.click());
+    await act(async () => container.querySelector<HappyDOMAnchorElement>('nav a')?.click());
     expect(pushes).toEqual(['/lore/post', '/lore']);
     await renderPage('/lore/post');
     await waitFor(40);
@@ -228,7 +241,7 @@ describe('shared full-screen navigation lifecycle', () => {
     await settledPage();
     await clickNavigation();
     await act(async () =>
-      container.querySelector<HTMLAnchorElement>('nav a[href="/blog"]')?.click(),
+      container.querySelector<HappyDOMAnchorElement>('nav a[href="/blog"]')?.click(),
     );
     await waitFor(40);
     expect(pushes).toEqual(['/lore/post', '/blog']);
@@ -237,7 +250,7 @@ describe('shared full-screen navigation lifecycle', () => {
   });
 
   test('stays covered until destination content commits even after animation safety timers expire', async () => {
-    testWindow.matchMedia = (() => ({ matches: false })) as typeof testWindow.matchMedia;
+    testWindow.matchMedia = (() => ({ matches: false })) as unknown as typeof testWindow.matchMedia;
     await settledPage();
     await clickNavigation();
     await waitFor(560);
@@ -379,7 +392,7 @@ describe('shared full-screen navigation lifecycle', () => {
   });
 
   test('fast cached content reveals once without showing a loading status', async () => {
-    testWindow.matchMedia = (() => ({ matches: false })) as typeof testWindow.matchMedia;
+    testWindow.matchMedia = (() => ({ matches: false })) as unknown as typeof testWindow.matchMedia;
     await settledPage();
     await clickNavigation();
     expect(pushes).toEqual([]);
@@ -398,9 +411,10 @@ describe('shared full-screen navigation lifecycle', () => {
     const callbacks: (() => void)[] = [];
     const originalSetTimeout = testWindow.setTimeout;
     testWindow.setTimeout = ((handler: TimerHandler, delay?: number) => {
-      if (delay === 30_000 && typeof handler === 'function') callbacks.push(handler as () => void);
+      if (typeof handler !== 'function') throw new Error('Expected a function timer handler');
+      if (delay === 30_000) callbacks.push(handler as () => void);
       return originalSetTimeout(handler, delay);
-    }) as typeof testWindow.setTimeout;
+    }) as unknown as typeof testWindow.setTimeout;
     await settledPage();
     await clickNavigation();
     const oldCallback = callbacks.at(-1);
@@ -421,10 +435,17 @@ describe('shared full-screen navigation lifecycle', () => {
 
   test('restores interaction if router navigation throws synchronously', async () => {
     await settledPage();
-    router.push = () => {
-      throw new Error('router unavailable');
+    let navigationThrown = false;
+    router = {
+      ...router,
+      push() {
+        navigationThrown = true;
+        throw new Error('router unavailable');
+      },
     };
+    await renderPage();
     await clickNavigation();
+    expect(navigationThrown).toBe(true);
     expect(phase()).toBe('idle');
     expect(locked()).toBe(false);
   });

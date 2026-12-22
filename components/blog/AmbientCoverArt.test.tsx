@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { Window } from 'happy-dom';
+import { type HTMLDivElement as HappyDOMDivElement, Window } from 'happy-dom';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 
@@ -7,7 +7,7 @@ import { AmbientCoverArt } from './AmbientCoverArt';
 import { BlogCard } from './BlogCard';
 
 let testWindow: Window;
-let container: HTMLDivElement;
+let container: HappyDOMDivElement;
 let root: Root;
 
 const originalGlobals = new Map<string, unknown>();
@@ -95,9 +95,9 @@ describe('AmbientCoverArt', () => {
     observers.length = 0;
     requestedImages.length = 0;
     installDom();
-    container = document.createElement('div');
-    document.body.appendChild(container);
-    root = createRoot(container);
+    container = testWindow.document.createElement('div');
+    testWindow.document.body.appendChild(container);
+    root = createRoot(container as unknown as Element);
   });
 
   afterEach(async () => {

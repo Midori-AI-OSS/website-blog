@@ -3,6 +3,7 @@ import {
   RADIO_HEALTH_UPSTREAM_TIMEOUT_MS,
   resetRadioHealthManagerForTests,
 } from '@/lib/radio/radioHealthManager';
+import { createFetchMock } from '@/lib/test-utils/mockFetch';
 import { GET } from './route';
 
 const originalFetch = globalThis.fetch;
@@ -71,10 +72,10 @@ describe('/api/radio/health', () => {
 
   test('returns the cached validated upstream success envelope without probing again', async () => {
     let upstreamFetches = 0;
-    globalThis.fetch = (() => {
+    globalThis.fetch = createFetchMock(() => {
       upstreamFetches += 1;
       return Promise.resolve(upstreamHealthResponse());
-    }) as typeof fetch;
+    });
 
     const response = await GET();
     const secondResponse = await GET();
@@ -87,10 +88,11 @@ describe('/api/radio/health', () => {
   });
 
   test('returns a radio.v1 502 envelope for malformed upstream data', async () => {
-    globalThis.fetch = (() =>
+    globalThis.fetch = createFetchMock(() =>
       Promise.resolve(
         new Response(JSON.stringify({ version: 'wrong', ok: true, data: {} }), { status: 200 }),
-      )) as typeof fetch;
+      ),
+    );
 
     const response = await GET();
     const body = await response.json();
@@ -105,7 +107,7 @@ describe('/api/radio/health', () => {
   });
 
   test('returns a radio.v1 502 envelope when upstream fetch fails', async () => {
-    globalThis.fetch = (() => Promise.reject(new Error('radio offline'))) as typeof fetch;
+    globalThis.fetch = createFetchMock(() => Promise.reject(new Error('radio offline')));
 
     const response = await GET();
     const body = await response.json();

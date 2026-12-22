@@ -16,7 +16,7 @@ import {
 } from '@/lib/content/test-posts';
 import { loreTestPages } from '@/lib/lore/test-pages';
 
-function registeredPaths(pages: { href: string }[]): string[] {
+function registeredPaths(pages: readonly { href: string }[]): string[] {
   return pages.map(({ href }) => new URL(href, 'https://example.test').pathname).sort();
 }
 
@@ -29,7 +29,7 @@ function discoveredChildRoutes(directory: string, prefix: string): string[] {
 
 function assertIndexContainsEntries(
   markup: string,
-  pages: { href: string; title: string; purpose: string }[],
+  pages: readonly { href: string; title: string; purpose: string }[],
 ) {
   for (const page of pages) {
     expect(markup).toContain(page.title);

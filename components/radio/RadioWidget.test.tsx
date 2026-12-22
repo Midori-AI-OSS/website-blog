@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { Window } from 'happy-dom';
+import { type HTMLDivElement as HappyDOMDivElement, Window } from 'happy-dom';
 import { act, useLayoutEffect } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { PageReadinessProvider, usePageReadiness } from '../PageReadinessProvider';
 import RadioWidget from './RadioWidget';
 
 let testWindow: Window;
-let container: HTMLDivElement;
+let container: HappyDOMDivElement;
 let root: Root;
 let currentTrackId = 'track-1';
 let lastAudio: MockAudio | null = null;
@@ -166,7 +166,7 @@ function installDom() {
     addEventListener: () => {},
     removeEventListener: () => {},
     dispatchEvent: () => false,
-  })) as typeof testWindow.matchMedia;
+  })) as unknown as typeof testWindow.matchMedia;
 
   testWindow.matchMedia = matchMedia;
   testWindow.scrollTo = () => {};
@@ -187,8 +187,8 @@ function installTimers() {
         callback: handler as () => void,
       });
     }
-    return id as ReturnType<typeof setInterval>;
-  }) as typeof setInterval;
+    return id as unknown as ReturnType<typeof setInterval>;
+  }) as unknown as typeof setInterval;
 
   const clearIntervalMock = ((id: ReturnType<typeof setInterval>) => {
     intervalEntries.delete(Number(id));
@@ -207,8 +207,8 @@ function installTimers() {
         callback: handler as () => void,
       });
     }
-    return id as ReturnType<typeof setTimeout>;
-  }) as typeof setTimeout;
+    return id as unknown as ReturnType<typeof setTimeout>;
+  }) as unknown as typeof setTimeout;
 
   const clearTimeoutMock = ((id: ReturnType<typeof setTimeout>) => {
     if (timeoutEntries.delete(Number(id))) {
@@ -432,7 +432,7 @@ beforeEach(() => {
 
   container = testWindow.document.createElement('div');
   testWindow.document.body.appendChild(container);
-  root = createRoot(container);
+  root = createRoot(container as unknown as Element);
 });
 
 afterEach(async () => {
@@ -459,6 +459,12 @@ describe('RadioWidget', () => {
     );
   }
 
+  function getServerImage(trackId = 'track-1') {
+    const image = serverImages(trackId)[0];
+    if (!image) throw new Error(`Expected artwork image for ${trackId}`);
+    return image;
+  }
+
   test('navigation retains loaded artwork without restarting the same image', async () => {
     serverArtwork = true;
     await renderWidget();
@@ -480,7 +486,7 @@ describe('RadioWidget', () => {
     holdImages = true;
     await renderWidget();
     await waitForCondition(() => serverImages().length > 0, 'Server artwork should start');
-    const pendingImage = serverImages()[0];
+    const pendingImage = getServerImage();
     await renderWidget(false);
     await act(async () => {
       pendingImage.onload?.();
@@ -506,7 +512,7 @@ describe('RadioWidget', () => {
     await waitForCondition(() => serverImages('track-2').length > 0, 'Second artwork should start');
     expect(artworkBackground()).toBe(first);
     await act(async () => {
-      serverImages('track-2')[0].onload?.();
+      getServerImage('track-2').onload?.();
       await flushEffects();
     });
     expect(artworkBackground()).toContain('midoriai_track=track-2');
@@ -517,12 +523,12 @@ describe('RadioWidget', () => {
     holdImages = true;
     await renderWidget();
     await waitForCondition(() => serverImages().length > 0, 'First artwork should start');
-    const oldImage = serverImages()[0];
+    const oldImage = getServerImage();
     currentTrackId = 'track-2';
     await runInterval(2000);
     await waitForCondition(() => serverImages('track-2').length > 0, 'Second artwork should start');
     await act(async () => {
-      serverImages('track-2')[0].onload?.();
+      getServerImage('track-2').onload?.();
       await flushEffects();
     });
     await act(async () => {
@@ -548,7 +554,9 @@ describe('RadioWidget', () => {
     expect(artworkBackground()).toBe(first);
     expect(imageAttempts.length).toBe(attempts);
     await act(async () => {
-      pendingArtMetadata[0]();
+      const resolveMetadata = pendingArtMetadata[0];
+      if (!resolveMetadata) throw new Error('Expected pending artwork metadata');
+      resolveMetadata();
       await flushEffects();
     });
     await waitForCondition(
@@ -563,7 +571,7 @@ describe('RadioWidget', () => {
       holdImages = true;
       await renderWidget();
       await waitForCondition(() => serverImages().length > 0, 'First artwork should start');
-      const firstImage = serverImages()[0];
+      const firstImage = getServerImage();
       holdArtMetadata = true;
       currentTrackId = 'track-2';
       await runInterval(2000);
@@ -611,7 +619,7 @@ describe('RadioWidget', () => {
     await renderWidget();
     await waitForCondition(() => serverImages().length > 0, 'Server artwork should start');
     await act(async () => {
-      serverImages()[0].onerror?.();
+      getServerImage().onerror?.();
       await flushEffects();
     });
     const fallback = imageAttempts.find((image) => image.url.endsWith('/fallback.png'));
@@ -647,7 +655,7 @@ describe('RadioWidget', () => {
     holdImages = true;
     await renderWidget();
     await waitForCondition(() => serverImages().length > 0, 'Server artwork should start');
-    const pending = serverImages()[0];
+    const pending = getServerImage();
     const attempts = imageAttempts.length;
     await renderWidget(false);
     await act(async () => {

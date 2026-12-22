@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from 'bun:test';
+import { createFetchMock } from '@/lib/test-utils/mockFetch';
 import type { HealthPayload } from './contract';
 import {
   getRadioHealth,
@@ -91,7 +92,7 @@ describe('radio health manager', () => {
   });
 
   test('reports a warming radio as offline while retaining its diagnostic message', async () => {
-    globalThis.fetch = (() =>
+    globalThis.fetch = createFetchMock(() =>
       Promise.resolve(
         healthResponse(
           { status: 'warming', warmup_active: true },
@@ -105,7 +106,8 @@ describe('radio health manager', () => {
           },
           503,
         ),
-      )) as typeof fetch;
+      ),
+    );
 
     await expect(getRadioHealth()).resolves.toMatchObject({
       version: 'radio.v1',
@@ -118,12 +120,12 @@ describe('radio health manager', () => {
   test('shares one in-flight startup probe', async () => {
     let upstreamFetches = 0;
     let resolveFetch: ((response: Response) => void) | undefined;
-    globalThis.fetch = (() => {
+    globalThis.fetch = createFetchMock(() => {
       upstreamFetches += 1;
       return new Promise<Response>((resolve) => {
         resolveFetch = resolve;
       });
-    }) as typeof fetch;
+    });
 
     const first = getRadioHealth();
     const second = getRadioHealth();
@@ -136,10 +138,10 @@ describe('radio health manager', () => {
 
   test('caches malformed upstream data as offline and does not retry per request', async () => {
     let upstreamFetches = 0;
-    globalThis.fetch = (() => {
+    globalThis.fetch = createFetchMock(() => {
       upstreamFetches += 1;
       return Promise.resolve(new Response('{"version":"wrong"}', { status: 200 }));
-    }) as typeof fetch;
+    });
 
     const first = await getRadioHealth();
     const second = await getRadioHealth();
@@ -169,7 +171,7 @@ describe('radio health manager', () => {
         }
       });
       return 1 as unknown as ReturnType<typeof setTimeout>;
-    }) as typeof globalThis.setTimeout;
+    }) as unknown as typeof globalThis.setTimeout;
 
     try {
       const first = await getRadioHealth();
@@ -189,10 +191,10 @@ describe('radio health manager', () => {
 
   test('refreshes the existing cache through the shared probe', async () => {
     let upstreamFetches = 0;
-    globalThis.fetch = (() => {
+    globalThis.fetch = createFetchMock(() => {
       upstreamFetches += 1;
       return Promise.resolve(healthResponse({ track_count: upstreamFetches }));
-    }) as typeof fetch;
+    });
 
     await startRadioHealthMonitor();
     await refreshRadioHealth();
@@ -206,18 +208,18 @@ describe('radio health manager', () => {
     const responses = [healthResponse({ track_count: 1 }), healthResponse({ track_count: 2 })];
     let upstreamFetches = 0;
     let scheduledRefresh: (() => void) | undefined;
-    globalThis.fetch = (() => {
+    globalThis.fetch = createFetchMock(() => {
       const response = responses[upstreamFetches];
       upstreamFetches += 1;
       return Promise.resolve(response ?? healthResponse({ track_count: 3 }));
-    }) as typeof fetch;
+    });
     globalThis.setInterval = ((callback: TimerHandler, delay?: number) => {
       expect(delay).toBe(RADIO_HEALTH_REFRESH_INTERVAL_MS);
       if (typeof callback === 'function') {
-        scheduledRefresh = callback;
+        scheduledRefresh = () => callback();
       }
       return 1 as unknown as ReturnType<typeof setInterval>;
-    }) as typeof globalThis.setInterval;
+    }) as unknown as typeof globalThis.setInterval;
 
     try {
       await startRadioHealthMonitor();
@@ -232,7 +234,7 @@ describe('radio health manager', () => {
   });
 
   test('reports the actual unsupported endpoint version in its error', async () => {
-    globalThis.fetch = (() =>
+    globalThis.fetch = createFetchMock(() =>
       Promise.resolve(
         new Response(
           JSON.stringify({
@@ -244,7 +246,8 @@ describe('radio health manager', () => {
           }),
           { status: 200, headers: { 'content-type': 'application/json' } },
         ),
-      )) as typeof fetch;
+      ),
+    );
 
     const result = await getRadioHealth();
 
