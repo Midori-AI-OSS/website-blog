@@ -14,7 +14,7 @@
     "validate:narration": "bun run scripts/validate-prerecorded-narration.ts"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.4.15",
+    "@biomejs/biome": "^2.6.11",
     "@types/bun": "latest",
     "@types/node": "^26.6.12",
     "@types/react": "^19.2.8",

@@ -20,6 +20,21 @@ function StrictProbe() {
   return null;
 }
 
+function ReadinessProbe({
+  onBeginRouteEntry,
+}: {
+  onBeginRouteEntry: (callback: () => void) => void;
+}) {
+  const readiness = usePageReadiness();
+  onBeginRouteEntry(readiness.beginRouteEntry);
+  return (
+    <output
+      data-count={readiness.loadingFallbackCount}
+      data-route-ready={String(readiness.routeEntryComplete)}
+    />
+  );
+}
+
 describe('framework rendering outside the application layout', () => {
   test.each([false, true])('renders the root template with provider=%s', (withProvider) => {
     const template = <Template>Destination content</Template>;
@@ -60,24 +75,19 @@ describe('framework readiness effects', () => {
   let beginRouteEntry: (() => void) | undefined;
   const originals = new Map<string, unknown>();
 
-  function Probe() {
-    const readiness = usePageReadiness();
-    beginRouteEntry = readiness.beginRouteEntry;
-    return (
-      <output
-        data-count={readiness.loadingFallbackCount}
-        data-route-ready={String(readiness.routeEntryComplete)}
-      />
-    );
-  }
-
   async function render(showLoading: boolean, withProvider = true, routeKey = 'initial') {
     await act(async () => {
       const content = (
         <>
           <Template key={routeKey}>Destination content</Template>
           {showLoading ? <PageLoadingIndicator /> : null}
-          {withProvider ? <Probe /> : null}
+          {withProvider ? (
+            <ReadinessProbe
+              onBeginRouteEntry={(callback) => {
+                beginRouteEntry = callback;
+              }}
+            />
+          ) : null}
         </>
       );
       root.render(
