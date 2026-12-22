@@ -8,6 +8,11 @@
   "files": {
     "ignoreUnknown": false
   },
+  "markdown": {
+    "formatter": {
+      "enabled": false
+    }
+  },
   "formatter": {
     "enabled": true,
     "indentStyle": "space",
@@ -38,6 +43,11 @@
     "formatter": {
       "quoteStyle": "single",
       "trailingCommas": "all"
+    }
+  },
+  "yaml": {
+    "formatter": {
+      "enabled": false
     }
   }
 }
