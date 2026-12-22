@@ -85,7 +85,7 @@ Should be ignored`,
     }
 
     // Check sorting (newest first)
-    if (!posts[0] || posts[0].filename !== '2026-01-17.md') {
+    if (posts[0]?.filename !== '2026-01-17.md') {
       throw new Error('Posts not sorted correctly');
     }
     console.log('✅ Posts loaded and sorted correctly\n');
@@ -111,7 +111,7 @@ Should be ignored`,
     console.log('🔍 Test 3: Finding post by slug...');
     const post = getPostBySlug(posts, '2026-01-17');
 
-    if (!post || post.metadata.title !== 'First Post') {
+    if (post?.metadata.title !== 'First Post') {
       throw new Error('Failed to find post by slug');
     }
     console.log(`   Found: "${post.metadata.title}"`);
