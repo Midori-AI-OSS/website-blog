@@ -1,23 +1,12 @@
 'use client';
 
 import { Box, Button, Grid, Sheet, Stack, Typography } from '@mui/joy';
-import {
-  ArrowRight,
-  Facebook,
-  Gamepad2,
-  Mail,
-  MessageSquare,
-  Monitor,
-  Play,
-  Server,
-  Twitch,
-  Twitter,
-  Youtube,
-} from 'lucide-react';
+import { ArrowRight, Gamepad2, Mail, MessageSquare, Monitor, Play, Server } from 'lucide-react';
 import Link from 'next/link';
 import type { ParsedPost } from '../lib/blog/parser';
 import { BlogCard } from './blog/BlogCard';
 import { usePageTransition } from './PageTransitionProvider';
+import { Facebook, Twitch, Twitter, Youtube } from './SocialBrandIcons';
 
 interface HomePageClientProps {
   recentPosts: ParsedPost[];
