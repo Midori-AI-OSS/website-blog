@@ -6,9 +6,31 @@ export const POST_COVER_PLACEHOLDER_IMAGE = '/blog/placeholder.png';
 
 type TokenImageArea = 'lore' | 'shared';
 
+export type ImageVariantTier = 'tiny' | 'sm' | 'md';
+
+const IMAGE_API_PREFIXES = ['/api/blog-images/', '/api/lore-images/', '/api/shared-images/'];
+
 function hasValidFingerprint(parsed: URL): boolean {
   const versions = parsed.searchParams.getAll('v');
   return versions.length === 1 && /^[a-f\d]{64}$/i.test(versions[0] ?? '');
+}
+
+export function withImageTier(url: string, tier: ImageVariantTier): string {
+  const trimmed = typeof url === 'string' ? url.trim() : '';
+  if (!trimmed) return url;
+
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed, 'http://local.invalid');
+  } catch {
+    return url;
+  }
+  if (parsed.origin !== 'http://local.invalid') return url;
+  if (!IMAGE_API_PREFIXES.some((prefix) => parsed.pathname.startsWith(prefix))) return url;
+  if (!hasValidFingerprint(parsed)) return url;
+
+  parsed.searchParams.set('tier', tier);
+  return `${parsed.pathname}${parsed.search}${parsed.hash}`;
 }
 
 function getTokenImageApiUrl(rawPath: string, area: TokenImageArea): string | null {

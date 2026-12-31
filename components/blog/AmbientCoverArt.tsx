@@ -2,6 +2,8 @@
 
 import { Box, Card } from '@mui/joy';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ImageVariantTier, withImageTier } from '@/lib/content/imageUrl';
+import { IMAGE_SKELETON_SX, PROGRESSIVE_PREVIEW_DELAY_MS } from './PostTokenImage';
 import { useNearViewport } from './useNearViewport';
 
 export const AMBIENT_PULSE_KEYFRAMES = {
@@ -24,6 +26,11 @@ export interface AmbientCoverArtProps {
   intrinsicSize?: { width: number; height: number };
 }
 
+function getPreferredMidTier(): ImageVariantTier {
+  if (typeof window !== 'undefined' && window.innerWidth < 640) return 'sm';
+  return 'md';
+}
+
 export function AmbientCoverArt({
   coverImageUrl,
   alt,
@@ -38,34 +45,76 @@ export function AmbientCoverArt({
   const { ref: artworkRef, shouldLoad: loadArtwork } =
     useNearViewport<HTMLDivElement>(deferArtwork);
   const [coverIsLandscape, setCoverIsLandscape] = useState<boolean | null>(null);
+  const [isLoaded, setIsLoaded] = useState(false);
+  const [enableProgressive, setEnableProgressive] = useState(false);
+  const [tinyLoaded, setTinyLoaded] = useState(false);
+  const [midLoaded, setMidLoaded] = useState(false);
+  const [midTier, setMidTier] = useState<ImageVariantTier>('md');
+  const fullImgRef = useRef<HTMLImageElement | null>(null);
   const lastFailedUrlRef = useRef<string | null>(null);
   const previousCoverImageUrlRef = useRef(coverImageUrl);
+
+  const tinyUrl = withImageTier(coverImageUrl, 'tiny');
+  const hasTiers = tinyUrl !== coverImageUrl;
+  const midUrl = withImageTier(coverImageUrl, midTier);
 
   useEffect(() => {
     if (previousCoverImageUrlRef.current === coverImageUrl) return;
     previousCoverImageUrlRef.current = coverImageUrl;
     lastFailedUrlRef.current = null;
     setCoverIsLandscape(null);
+    setIsLoaded(false);
+    setEnableProgressive(false);
+    setTinyLoaded(false);
+    setMidLoaded(false);
   }, [coverImageUrl]);
+
+  useEffect(() => {
+    if (!loadArtwork) return;
+
+    const img = fullImgRef.current;
+    if (img?.complete && img.naturalWidth > 0 && img.naturalHeight > 0) {
+      const landscape = img.naturalWidth > img.naturalHeight;
+      setCoverIsLandscape(landscape);
+      setIsLoaded(true);
+      setEnableProgressive(false);
+      return;
+    }
+
+    if (isLoaded || !hasTiers) return;
+    const preferredTier = getPreferredMidTier();
+    const timer = window.setTimeout(() => {
+      setMidTier(preferredTier);
+      setEnableProgressive(true);
+    }, PROGRESSIVE_PREVIEW_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [loadArtwork, isLoaded, hasTiers]);
 
   const handleImageError = () => {
     if (lastFailedUrlRef.current === coverImageUrl) return;
     lastFailedUrlRef.current = coverImageUrl;
+    setEnableProgressive(false);
     onImageError?.(coverImageUrl);
   };
 
   const isLandscape = intrinsicSize
     ? intrinsicSize.width > intrinsicSize.height
     : coverIsLandscape === true;
+  const showProgressivePreviews = loadArtwork && enableProgressive && hasTiers && !isLoaded;
+
   const foreground = loadArtwork ? (
     <Box
       component="img"
+      ref={fullImgRef}
       src={coverImageUrl}
       alt={alt}
       loading="lazy"
+      decoding="async"
       onError={handleImageError}
       onLoad={(event) => {
         const img = event.currentTarget;
+        setIsLoaded(true);
+        setEnableProgressive(false);
         if (img.naturalWidth > 0 && img.naturalHeight > 0) {
           const landscape = img.naturalWidth > img.naturalHeight;
           setCoverIsLandscape(landscape);
@@ -75,7 +124,7 @@ export function AmbientCoverArt({
       sx={{
         position: intrinsicSize ? 'absolute' : 'relative',
         inset: intrinsicSize ? 0 : undefined,
-        zIndex: 1,
+        zIndex: 3,
         objectFit: 'contain',
         maxWidth: intrinsicSize
           ? undefined
@@ -84,8 +133,13 @@ export function AmbientCoverArt({
         maxHeight: intrinsicSize ? undefined : { xs: '22%', sm: '15%' },
         width: intrinsicSize ? '100%' : 'auto',
         display: 'block',
+        opacity: isLoaded ? 1 : 0,
+        transition: 'opacity 350ms ease-out',
         filter: isScheduledPreview ? 'blur(18px) saturate(0.72) brightness(0.7)' : 'none',
         transform: isScheduledPreview ? 'scale(1.08)' : 'none',
+        '@media (prefers-reduced-motion: reduce)': {
+          transition: 'none',
+        },
       }}
     />
   ) : null;
@@ -133,7 +187,7 @@ export function AmbientCoverArt({
       {loadArtwork && (
         <Box
           component="img"
-          src={coverImageUrl}
+          src={tinyUrl}
           alt=""
           onError={handleImageError}
           sx={{
@@ -160,6 +214,7 @@ export function AmbientCoverArt({
           sx={{
             position: 'relative',
             flexShrink: 0,
+            overflow: 'hidden',
             width: {
               xs: `min(${intrinsicSize.width}px, ${isLandscape ? '84%' : '72%'})`,
               sm: `min(${intrinsicSize.width}px, ${isLandscape ? '60%' : '35%'})`,
@@ -167,6 +222,72 @@ export function AmbientCoverArt({
             aspectRatio: `${intrinsicSize.width} / ${intrinsicSize.height}`,
           }}
         >
+          {!isLoaded && (
+            <Box
+              data-image-skeleton="true"
+              aria-hidden="true"
+              sx={{
+                ...IMAGE_SKELETON_SX,
+                opacity: midLoaded ? 0 : 1,
+              }}
+            />
+          )}
+          {showProgressivePreviews && (
+            <>
+              <Box
+                component="img"
+                data-cover-preview="tiny"
+                src={tinyUrl}
+                alt=""
+                aria-hidden="true"
+                decoding="async"
+                onLoad={() => setTinyLoaded(true)}
+                sx={{
+                  position: 'absolute',
+                  inset: 0,
+                  width: '100%',
+                  height: '100%',
+                  objectFit: 'contain',
+                  filter: isScheduledPreview
+                    ? 'blur(24px) saturate(0.72) brightness(0.7)'
+                    : 'blur(12px)',
+                  transform: 'scale(1.04)',
+                  zIndex: 1,
+                  pointerEvents: 'none',
+                  opacity: tinyLoaded && !midLoaded ? 1 : 0,
+                  transition: 'opacity 250ms ease-out',
+                  '@media (prefers-reduced-motion: reduce)': {
+                    transition: 'none',
+                  },
+                }}
+              />
+              <Box
+                component="img"
+                data-cover-preview={midTier}
+                src={midUrl}
+                alt=""
+                aria-hidden="true"
+                decoding="async"
+                onLoad={() => setMidLoaded(true)}
+                sx={{
+                  position: 'absolute',
+                  inset: 0,
+                  width: '100%',
+                  height: '100%',
+                  objectFit: 'contain',
+                  filter: isScheduledPreview ? 'blur(18px) saturate(0.72) brightness(0.7)' : 'none',
+                  transform: isScheduledPreview ? 'scale(1.08)' : 'none',
+                  zIndex: 2,
+                  pointerEvents: 'none',
+                  opacity: midLoaded ? 1 : 0,
+                  transition: 'opacity 300ms ease-out',
+                  '@media (prefers-reduced-motion: reduce)': {
+                    transition: 'none',
+                  },
+                }}
+              />
+            </>
+          )}
           {foreground}
         </Box>
       ) : (

@@ -234,4 +234,30 @@ describe('AmbientCoverArt', () => {
     });
     expect(requestedImages).toHaveLength(2);
   });
+
+  test('uses tiny tier for fingerprinted ambient backdrop and shows skeleton until foreground loads', async () => {
+    const coverUrl = `/api/blog-images/2026-12-16.png?v=${'a'.repeat(64)}`;
+    await act(async () => {
+      root.render(
+        <AmbientCoverArt
+          coverImageUrl={coverUrl}
+          alt="Cover"
+          intrinsicSize={{ width: 1672, height: 941 }}
+        />,
+      );
+      await flushEffects();
+    });
+
+    expect(container.querySelector('[data-image-skeleton="true"]')).not.toBeNull();
+    const images = [...container.querySelectorAll('img')];
+    expect(images[0]?.getAttribute('src')).toBe(`${coverUrl}&tier=tiny`);
+    expect(images[1]?.getAttribute('src')).toBe(coverUrl);
+
+    await act(async () => {
+      images[1]?.dispatchEvent(new testWindow.Event('load'));
+      await flushEffects();
+    });
+
+    expect(container.querySelector('[data-image-skeleton="true"]')).toBeNull();
+  });
 });

@@ -53,6 +53,7 @@ export async function GET(
       cachePath: `lore/${relativePath}`,
       contentType: getContentType(filename),
       requestedVersions: request.nextUrl.searchParams.getAll('v'),
+      requestedTiers: request.nextUrl.searchParams.getAll('tier'),
     });
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : 'Unknown error';

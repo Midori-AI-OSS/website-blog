@@ -463,4 +463,21 @@ describe('shared full-screen navigation lifecycle', () => {
     expect(pushes).toEqual([]);
     expect(phase()).toBe('idle');
   });
+
+  test('reveals content via timer fallback even when requestAnimationFrame does not fire', async () => {
+    const originalRaf = testWindow.requestAnimationFrame;
+    const originalCancelRaf = testWindow.cancelAnimationFrame;
+    testWindow.requestAnimationFrame = (() =>
+      999) as unknown as typeof testWindow.requestAnimationFrame;
+    testWindow.cancelAnimationFrame = () => {};
+    try {
+      await renderPage('/blog');
+      await waitFor(120);
+      expect(phase()).toBe('idle');
+      expect(locked()).toBe(false);
+    } finally {
+      testWindow.requestAnimationFrame = originalRaf;
+      testWindow.cancelAnimationFrame = originalCancelRaf;
+    }
+  });
 });

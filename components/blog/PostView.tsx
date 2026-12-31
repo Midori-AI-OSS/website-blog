@@ -32,6 +32,7 @@ import rehypeHighlight from 'rehype-highlight';
 import rehypeSanitize, { defaultSchema } from 'rehype-sanitize';
 import remarkGfm from 'remark-gfm';
 import { AMBIENT_PULSE_KEYFRAMES, AmbientCoverArt } from '@/components/blog/AmbientCoverArt';
+import { PostMarkdownImage, PostTokenImage } from '@/components/blog/PostTokenImage';
 import { useDynamicBackdrop } from '@/components/DynamicBackdropProvider';
 import { SpeciesCareCardEmbed } from '@/components/species-care/SpeciesCareCardEmbed';
 import { shouldInsertSpaceBetweenTitleSegments } from '@/lib/blog/titleSegments';
@@ -396,98 +397,25 @@ function PostContentSection({
         const { src, alt, title } = imgProps;
 
         if (title === POST_IMAGE_TOKEN_TITLE && typeof src === 'string' && src.length > 0) {
-          const handleImageError = (e: React.SyntheticEvent<HTMLImageElement, Event>) => {
-            const img = e.currentTarget;
-            const depth = Number(img.getAttribute('data-fallback-depth') ?? 0);
-
-            if (depth === 0 && gameCoverImage) {
-              img.setAttribute('data-fallback-depth', '1');
-              img.src = gameCoverImage;
-            } else if (depth <= 1) {
-              img.setAttribute('data-fallback-depth', '2');
-              if (placeholderImageUrl) img.src = placeholderImageUrl;
-              else img.removeAttribute('src');
-            }
-          };
-
           return (
-            <Box
-              component="span"
-              sx={{
-                p: 0,
-                my: 4,
-                overflow: 'hidden',
-                borderRadius: 0,
-                border: 'none',
-                bgcolor: 'black',
-                position: 'relative',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                py: { xs: 3, sm: 4 },
-                width: '100%',
-              }}
-            >
-              <Box
-                component="span"
-                sx={{
-                  position: 'absolute',
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  zIndex: 10,
-                  boxShadow: 'inset 0 0 60px 30px #000',
-                  pointerEvents: 'none',
-                }}
-              />
+            <PostTokenImage
+              src={src}
+              alt={typeof alt === 'string' ? alt : ''}
+              intrinsicSize={post.imageDimensions?.[src]}
+              gameCoverImage={gameCoverImage}
+              placeholderImageUrl={placeholderImageUrl}
+            />
+          );
+        }
 
-              <Box
-                component="img"
-                src={src}
-                alt=""
-                loading="lazy"
-                onError={handleImageError}
-                sx={{
-                  position: 'absolute',
-                  top: 0,
-                  left: 0,
-                  width: '100%',
-                  height: '100%',
-                  objectFit: 'cover',
-                  filter: 'blur(20px) brightness(0.55)',
-                  transform: 'scale(1.1)',
-                  zIndex: 0,
-                  opacity: 0.85,
-                  my: 0,
-                  border: 'none',
-                  background: 'none',
-                  animation: 'none',
-                }}
-              />
-
-              <Box
-                component="img"
-                src={src}
-                alt={typeof alt === 'string' ? alt : ''}
-                loading="lazy"
-                onError={handleImageError}
-                sx={{
-                  position: 'relative',
-                  zIndex: 1,
-                  objectFit: 'contain',
-                  width: '60%',
-                  maxWidth: '100%',
-                  maxHeight: '95vh',
-                  height: 'auto',
-                  display: 'block',
-                  my: 0,
-                  border: 'none',
-                  background: 'none',
-                  animation: 'none',
-                }}
-              />
-            </Box>
+        if (typeof src === 'string' && src.length > 0) {
+          return (
+            <PostMarkdownImage
+              src={src}
+              alt={typeof alt === 'string' ? alt : ''}
+              title={typeof title === 'string' ? title : undefined}
+              intrinsicSize={post.imageDimensions?.[src]}
+            />
           );
         }
 
@@ -496,7 +424,7 @@ function PostContentSection({
         return <img {...imgProps} />;
       },
     }),
-    [gameCoverImage, placeholderImageUrl],
+    [gameCoverImage, placeholderImageUrl, post.imageDimensions],
   );
 
   useLayoutEffect(() => {
@@ -1213,7 +1141,7 @@ function PostContentSection({
                 '&::after': { content: '""' },
               },
             },
-            '& img': {
+            '& img:not([data-post-image-layer])': {
               maxWidth: '100%',
               height: 'auto',
               borderRadius: 0,
@@ -1728,6 +1656,11 @@ export function PostView({
               <AmbientCoverArt
                 coverImageUrl={effectiveCoverImageUrl}
                 alt={post.metadata.title}
+                intrinsicSize={
+                  effectiveCoverImageUrl === transformedCoverImageUrl
+                    ? post.coverDimensions
+                    : undefined
+                }
                 isScheduledPreview={isScheduledPreview}
                 onAspectRatioChange={(val) => setCoverIsLandscape(val)}
                 onImageError={(url) => {

@@ -6,6 +6,7 @@ import {
   toLoreImageApiUrl,
   toPostImageApiUrl,
   transformPostImageUrl,
+  withImageTier,
 } from './imageUrl';
 
 describe('imageUrl', () => {
@@ -67,5 +68,26 @@ describe('imageUrl', () => {
       'https://example.com/cover.png',
     );
     expect(POST_COVER_PLACEHOLDER_IMAGE).toBe('/blog/placeholder.png');
+  });
+
+  test('appends tier only to fingerprinted image API URLs', () => {
+    const fp = 'e'.repeat(64);
+    expect(withImageTier(`/api/blog-images/2026-12-16.png?v=${fp}`, 'tiny')).toBe(
+      `/api/blog-images/2026-12-16.png?v=${fp}&tier=tiny`,
+    );
+    expect(withImageTier(`/api/lore-images/foo/bar.png?v=${fp}`, 'sm')).toBe(
+      `/api/lore-images/foo/bar.png?v=${fp}&tier=sm`,
+    );
+    expect(withImageTier(`/api/shared-images/2026-12-16/wrapped-gift.png?v=${fp}`, 'md')).toBe(
+      `/api/shared-images/2026-12-16/wrapped-gift.png?v=${fp}&tier=md`,
+    );
+    expect(withImageTier('/api/blog-images/2026-12-16.png', 'tiny')).toBe(
+      '/api/blog-images/2026-12-16.png',
+    );
+    expect(withImageTier('/blog/years/2027/jul.png', 'tiny')).toBe('/blog/years/2027/jul.png');
+    expect(withImageTier(`https://example.com/photo.png?v=${fp}`, 'tiny')).toBe(
+      `https://example.com/photo.png?v=${fp}`,
+    );
+    expect(withImageTier('', 'tiny')).toBe('');
   });
 });

@@ -3,14 +3,14 @@ import { open } from 'node:fs/promises';
 import { relative, resolve, sep } from 'node:path';
 import sharp from 'sharp';
 import { type ArchivePeriod, getPeriodImageCandidates } from '@/lib/blog/archive';
-import type { ParsedPost } from '@/lib/blog/parser';
+import type { ImageDimensions, ParsedPost } from '@/lib/blog/parser';
 import type { LoreGameGroup } from '@/lib/lore/loader';
 import type { SpeciesCareCardEmbedMap } from '@/lib/species-care/types';
 import { POST_COVER_PLACEHOLDER_IMAGE, toPostImageApiUrl, transformPostImageUrl } from './imageUrl';
 
 const FINGERPRINT_CACHE_MAX_ENTRIES = 2048;
 const imageFingerprintCache = new Map<string, CachedFingerprint>();
-const imageDimensionsCache = new Map<string, Promise<{ width: number; height: number }>>();
+const imageDimensionsCache = new Map<string, Promise<ImageDimensions | undefined>>();
 
 interface CachedFingerprint {
   fingerprint: string;
@@ -261,7 +261,70 @@ export async function getFingerprintedPlaceholderImageUrl(): Promise<string> {
   }
 }
 
-async function fingerprintImageTokens(markdown: string, fallbackSource: string): Promise<string> {
+function readImageDimensions(
+  filepath: string,
+  fingerprint: string,
+): Promise<ImageDimensions | undefined> {
+  const existing = imageDimensionsCache.get(fingerprint);
+  if (existing) return existing;
+
+  const promise = sharp(filepath)
+    .metadata()
+    .then((metadata): ImageDimensions | undefined => {
+      if (!metadata.width || !metadata.height) return undefined;
+      const rotated = (metadata.orientation ?? 1) >= 5;
+      return {
+        width: rotated ? metadata.height : metadata.width,
+        height: rotated ? metadata.width : metadata.height,
+      };
+    })
+    .catch(() => undefined);
+
+  imageDimensionsCache.set(fingerprint, promise);
+  if (imageDimensionsCache.size > FINGERPRINT_CACHE_MAX_ENTRIES) {
+    const oldest = imageDimensionsCache.keys().next().value;
+    if (oldest !== undefined) imageDimensionsCache.delete(oldest);
+  }
+  return promise;
+}
+
+async function getDimensionsForFingerprintedUrl(
+  fingerprintedUrl: string,
+  includeShared = false,
+): Promise<ImageDimensions | undefined> {
+  const staticPath = getStaticImagePath(fingerprintedUrl, includeShared);
+  if (!staticPath) return undefined;
+
+  let parsed: URL;
+  try {
+    parsed = new URL(fingerprintedUrl, 'http://local.invalid');
+  } catch {
+    return undefined;
+  }
+  const version = parsed.searchParams.get('v')?.toLowerCase();
+  if (!version || !/^[a-f\d]{64}$/.test(version)) return undefined;
+
+  return readImageDimensions(staticPath.filepath, version);
+}
+
+function recordImageDimensions(
+  map: Record<string, ImageDimensions>,
+  fingerprintedUrl: string,
+  dimensions: ImageDimensions | undefined,
+): void {
+  if (!dimensions) return;
+  const apiUrl = toPostImageApiUrl(fingerprintedUrl) ?? transformPostImageUrl(fingerprintedUrl);
+  map[apiUrl] = dimensions;
+  if (fingerprintedUrl !== apiUrl) {
+    map[fingerprintedUrl] = dimensions;
+  }
+}
+
+async function fingerprintImageTokens(
+  markdown: string,
+  fallbackSource: string,
+  imageDimensions: Record<string, ImageDimensions>,
+): Promise<string> {
   const matches = [...markdown.matchAll(/\{\{\s*image\s*:\s*([^}]+?)\s*\}\}/gi)];
   if (matches.length === 0) return markdown;
 
@@ -276,6 +339,8 @@ async function fingerprintImageTokens(markdown: string, fallbackSource: string):
         'post image token',
         true,
       );
+      const dims = await getDimensionsForFingerprintedUrl(result.source, true);
+      recordImageDimensions(imageDimensions, result.source, dims);
       if (result.usedFallback) {
         const fallbackImageUrl =
           toPostImageApiUrl(result.source) ?? transformPostImageUrl(result.source);
@@ -295,6 +360,7 @@ async function fingerprintImageTokens(markdown: string, fallbackSource: string):
 async function fingerprintMarkdownImageLinks(
   markdown: string,
   fallbackSource: string,
+  imageDimensions: Record<string, ImageDimensions>,
 ): Promise<string> {
   const matches = [...markdown.matchAll(/(!\[[^\]]*\]\()([^\s)]+)((?:\s+"[^"]*")?\))/g)];
   if (matches.length === 0) return markdown;
@@ -311,6 +377,8 @@ async function fingerprintMarkdownImageLinks(
         'Markdown image',
         true,
       );
+      const dims = await getDimensionsForFingerprintedUrl(versionedUrl, true);
+      recordImageDimensions(imageDimensions, versionedUrl, dims);
       return [fullMatch, fullMatch.replace(rawUrl, versionedUrl)] as const;
     }),
   );
@@ -350,14 +418,24 @@ export async function fingerprintPostImages(
         'post image fallback',
       )
     : coverImage || placeholder;
-  const tokenContent = await fingerprintImageTokens(post.content, tokenFallbackSource);
-  const versionedContent = await fingerprintMarkdownImageLinks(tokenContent, tokenFallbackSource);
+  const imageDimensions: Record<string, ImageDimensions> = {};
+  const [coverDimensions, tokenContent] = await Promise.all([
+    getDimensionsForFingerprintedUrl(coverImage, false),
+    fingerprintImageTokens(post.content, tokenFallbackSource, imageDimensions),
+  ]);
+  const versionedContent = await fingerprintMarkdownImageLinks(
+    tokenContent,
+    tokenFallbackSource,
+    imageDimensions,
+  );
 
   return {
     ...post,
     metadata: { ...post.metadata, cover_image: coverImage },
     content: versionedContent,
     rawMarkdown: post.rawMarkdown === post.content ? versionedContent : post.rawMarkdown,
+    ...(coverDimensions ? { coverDimensions } : {}),
+    ...(Object.keys(imageDimensions).length > 0 ? { imageDimensions } : {}),
   };
 }
 
@@ -396,27 +474,10 @@ async function readArchiveArtwork(source: string) {
 
   try {
     const fingerprint = await getFileFingerprint(path.filepath);
-    let dimensions = imageDimensionsCache.get(fingerprint);
-    if (!dimensions) {
-      dimensions = sharp(path.filepath)
-        .metadata()
-        .then((metadata) => {
-          if (!metadata.width || !metadata.height) throw new Error('Image has no dimensions');
-          const rotated = (metadata.orientation ?? 1) >= 5;
-          return {
-            width: rotated ? metadata.height : metadata.width,
-            height: rotated ? metadata.width : metadata.height,
-          };
-        });
-      imageDimensionsCache.set(fingerprint, dimensions);
-      if (imageDimensionsCache.size > FINGERPRINT_CACHE_MAX_ENTRIES) {
-        const oldest = imageDimensionsCache.keys().next().value;
-        if (oldest !== undefined) imageDimensionsCache.delete(oldest);
-      }
-    }
+    const dimensions = await readImageDimensions(path.filepath, fingerprint);
     return {
       url: transformPostImageUrl(withFingerprint(source, fingerprint)),
-      dimensions: await dimensions,
+      dimensions,
     };
   } catch (error) {
     if (!(error && typeof error === 'object' && 'code' in error && error.code === 'ENOENT')) {

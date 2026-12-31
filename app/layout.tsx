@@ -23,6 +23,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" suppressHydrationWarning>
       <body suppressHydrationWarning>
+        <noscript>
+          <style>
+            {
+              '.page-transition-scrim{display:none!important}.page-transition-root{visibility:visible!important}div[style*="visibility:hidden"],div[style*="visibility: hidden"]{visibility:visible!important}'
+            }
+          </style>
+        </noscript>
         <PageReadinessProvider>
           <PageTransitionProvider>
             <ThemeRegistry>
