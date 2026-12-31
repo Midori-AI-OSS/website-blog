@@ -3,6 +3,7 @@
 import { keyframes } from '@emotion/react';
 import { Box, Stack, Tooltip, Typography } from '@mui/joy';
 import { useEffect, useMemo, useRef } from 'react';
+import { withImageTier } from '@/lib/content/imageUrl';
 import { usePageTransition } from './PageTransitionProvider';
 
 const breathePulse = keyframes`
@@ -88,7 +89,8 @@ export function StoryPicker({ stories, gameCoverImage }: StoryPickerProps) {
       <Stack spacing={1}>
         {stories.map((story) => {
           const timing = breatheTimings.get(story.slug) ?? { dur: 5, delay: 0 };
-          const coverUrl = story.coverImage ?? gameCoverImage;
+          const rawCoverUrl = story.coverImage ?? gameCoverImage;
+          const coverUrl = rawCoverUrl ? withImageTier(rawCoverUrl, 'tiny') : undefined;
 
           return (
             <Tooltip

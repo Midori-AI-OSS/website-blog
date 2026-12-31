@@ -6,7 +6,7 @@
 import { readdir, readFile, realpath, stat } from 'node:fs/promises';
 import { basename, isAbsolute, join, relative } from 'node:path';
 
-import { type ParsedPost, parsePost } from '@/lib/blog/parser';
+import { type ImageDimensions, type ParsedPost, parsePost } from '@/lib/blog/parser';
 import { getPublishState } from '@/lib/content/publish';
 
 const POSTS_DIR = join(process.cwd(), 'lore/posts');
@@ -41,6 +41,7 @@ export interface LoreGameIndex {
   summary: string;
   displayWeight?: number;
   coverImage?: string;
+  coverDimensions?: ImageDimensions;
   povsEnabled: boolean;
   fullStoryPov: string;
   fullStoryTooltip?: string;

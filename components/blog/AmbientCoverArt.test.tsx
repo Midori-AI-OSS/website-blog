@@ -54,8 +54,12 @@ function installDom() {
     MutationObserver: testWindow.MutationObserver,
     IntersectionObserver: TestObserver,
     Image: class {
+      crossOrigin = '';
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
       set src(url: string) {
         requestedImages.push(url);
+        queueMicrotask(() => this.onload?.());
       }
     },
     SyntaxError,
@@ -222,9 +226,12 @@ describe('AmbientCoverArt', () => {
       await flushEffects();
     });
     expect(container.querySelector('div[aria-hidden]') !== null).toBe(true);
+    expect(
+      container.querySelector('[data-card-tint-wipe]')?.getAttribute('data-card-tint-wipe'),
+    ).toBe('revealed');
     expect(requestedImages).toEqual([
-      `/api/blog-images/deferred-card.png?v=${'a'.repeat(64)}`,
-      `/api/blog-images/deferred-card.png?v=${'a'.repeat(64)}`,
+      `/api/blog-images/deferred-card.png?v=${'a'.repeat(64)}&tier=tiny`,
+      `/api/blog-images/deferred-card.png?v=${'a'.repeat(64)}&tier=sm`,
     ]);
     expect(observer?.disconnected).toBe(true);
 
@@ -233,5 +240,38 @@ describe('AmbientCoverArt', () => {
       await flushEffects();
     });
     expect(requestedImages).toHaveLength(2);
+  });
+
+  test('uses tiny tier for fingerprinted ambient backdrop and shows skeleton until foreground loads', async () => {
+    const coverUrl = `/api/blog-images/2026-12-16.png?v=${'a'.repeat(64)}`;
+    await act(async () => {
+      root.render(
+        <AmbientCoverArt
+          coverImageUrl={coverUrl}
+          alt="Cover"
+          intrinsicSize={{ width: 1672, height: 941 }}
+        />,
+      );
+      await flushEffects();
+    });
+
+    expect(container.querySelector('[data-image-skeleton="true"]')).not.toBeNull();
+    const images = [...container.querySelectorAll('img')];
+    expect(images[0]?.getAttribute('src')).toBe(`${coverUrl}&tier=tiny`);
+    expect(images[1]?.getAttribute('src')).toBe(coverUrl);
+
+    await act(async () => {
+      images[1]?.dispatchEvent(new testWindow.Event('load'));
+      await flushEffects();
+    });
+
+    // Skeleton remains mounted underneath while foreground dissolves in.
+    expect(container.querySelector('[data-image-skeleton="true"]')).not.toBeNull();
+
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 440));
+    });
+
+    expect(container.querySelector('[data-image-skeleton="true"]')).toBeNull();
   });
 });

@@ -93,6 +93,8 @@ export const DEFAULT_ART_PALETTE: ExtractedPalette = {
   tertiary: ensureMinLuminance('#7c3aed'),
 };
 
+import { withImageTier } from '@/lib/content/imageUrl';
+
 const palettePromiseCache = new Map<string, Promise<ExtractedPalette>>();
 
 function quantizeChannel(value: number): number {
@@ -114,7 +116,8 @@ export function extractPaletteFromImage(
     return Promise.resolve(fallback);
   }
 
-  const existing = palettePromiseCache.get(trimmed);
+  const sampleUrl = withImageTier(trimmed, 'tiny');
+  const existing = palettePromiseCache.get(sampleUrl);
   if (existing) {
     return existing;
   }
@@ -221,9 +224,9 @@ export function extractPaletteFromImage(
       resolve(fallback);
     };
 
-    image.src = trimmed;
+    image.src = sampleUrl;
   });
 
-  palettePromiseCache.set(trimmed, promise);
+  palettePromiseCache.set(sampleUrl, promise);
   return promise;
 }

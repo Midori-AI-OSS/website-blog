@@ -34,6 +34,11 @@ export interface PostMetadata {
   full_story_tooltip?: string;
 }
 
+export interface ImageDimensions {
+  width: number;
+  height: number;
+}
+
 /**
  * Parsed post data structure
  */
@@ -42,6 +47,8 @@ export interface ParsedPost {
   content: string; // Raw markdown content (to be rendered by react-markdown)
   rawMarkdown: string; // Same as content (kept for compatibility)
   filename: string;
+  coverDimensions?: ImageDimensions;
+  imageDimensions?: Record<string, ImageDimensions>;
 }
 
 /**

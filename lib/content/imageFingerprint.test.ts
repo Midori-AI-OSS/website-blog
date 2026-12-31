@@ -11,6 +11,7 @@ import { imageByteCache } from './imageByteCache.server';
 import {
   fingerprintArchivePeriods,
   fingerprintImageSource,
+  fingerprintLoreGameGroups,
   fingerprintPostImages,
   getFileFingerprint,
   getFingerprintedPlaceholderImageUrl,
@@ -231,5 +232,60 @@ describe('image fingerprints and image response caching', () => {
 
     expect(response.status).toBe(200);
     expect(response.headers.get('Cache-Control')).toBe('public, max-age=31536000, immutable');
+  });
+
+  test('populates coverDimensions and imageDimensions for fingerprinted post images', async () => {
+    const content = [
+      '{{image: /shared/2026-12-16/wrapped-gift.png}}',
+      '{{image: /shared/2026-12-25/nova-third-chair-hovering-tour.png}}',
+    ].join('\n\n');
+
+    const post = await fingerprintPostImages({
+      filename: 'dims-test.md',
+      metadata: {
+        title: 'Dimensions test',
+        cover_image: '/blog/2026-12-16.png',
+      },
+      content,
+      rawMarkdown: content,
+    });
+
+    expect(post.coverDimensions).toEqual({ width: 1672, height: 941 });
+    expect(post.imageDimensions).toBeDefined();
+    const entries = Object.entries(post.imageDimensions ?? {});
+    expect(
+      entries.some(
+        ([key, d]) => key.includes('wrapped-gift.png?v=') && d.width === 941 && d.height === 1671,
+      ),
+    ).toBe(true);
+    expect(
+      entries.some(
+        ([key, d]) =>
+          key.includes('nova-third-chair-hovering-tour.png?v=') &&
+          d.width === 1672 &&
+          d.height === 941,
+      ),
+    ).toBe(true);
+  });
+
+  test('populates game.coverDimensions in fingerprintLoreGameGroups', async () => {
+    const [group] = await fingerprintLoreGameGroups([
+      {
+        game: {
+          slug: 'test-game',
+          title: 'Test Game',
+          summary: 'Summary',
+          coverImage: '/lore/luna-lux-maboroshi.png',
+          povsEnabled: true,
+          fullStoryPov: 'luna',
+        },
+        posts: [],
+        characters: [],
+      },
+    ]);
+
+    expect(group?.game.coverImage).toContain('/lore/luna-lux-maboroshi.png?v=');
+    expect(group?.game.coverDimensions?.width).toBeGreaterThan(0);
+    expect(group?.game.coverDimensions?.height).toBeGreaterThan(0);
   });
 });

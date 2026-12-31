@@ -9,6 +9,7 @@ import { BlogCard } from '@/components/blog/BlogCard';
 import { usePageTransition } from '@/components/PageTransitionProvider';
 import { type ArchivePeriod, getPeriodTags } from '@/lib/blog/archive';
 import type { ParsedPost } from '@/lib/blog/parser';
+import { withImageTier } from '@/lib/content/imageUrl';
 
 import {
   DEFAULT_PAGE_SIZE,
@@ -124,8 +125,9 @@ export function BlogArchiveClient({ periods, placeholderImageUrl }: BlogArchiveC
       const primary = candidates[0] ?? null;
       return {
         slug: period.key,
+        year: period.year,
         title: period.pickerLabel,
-        coverUrl: primary,
+        coverUrl: primary ? withImageTier(primary, 'tiny') : null,
       };
     });
   }, [visiblePeriods]);

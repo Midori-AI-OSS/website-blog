@@ -42,6 +42,16 @@ function makeArchiveTestPost(
 
 const archiveFixturePeriods = groupPostsIntoArchivePeriods([
   ...Array.from({ length: 5 }, (_, index) =>
+    makeArchiveTestPost(`2027-02-${20 - index}.md`, `Archive Fixture 2027 Feb ${index + 1}`, [
+      'release',
+    ]),
+  ),
+  ...Array.from({ length: 5 }, (_, index) =>
+    makeArchiveTestPost(`2027-01-${20 - index}.md`, `Archive Fixture 2027 Jan ${index + 1}`, [
+      'notes',
+    ]),
+  ),
+  ...Array.from({ length: 5 }, (_, index) =>
     makeArchiveTestPost(`2026-08-${20 - index}.md`, `Archive Fixture Aug ${index + 1}`, [
       'release',
     ]),
@@ -104,7 +114,7 @@ export default async function BlogArchiveTestPage() {
   return (
     <TestPageShell
       title="Blog archive browsing"
-      description="Every archive section is available immediately. Jump between months without scrolling first: artwork loads near the viewport while its space stays reserved. Visible desktop jump pills load their artwork immediately. Try tag filters and pagination, and compare landscape month covers with the portrait placeholder in the oldest section."
+      description="Every archive section is available immediately. On desktop, the left jump rail groups multiple years into an accordion: the newest year (2027) starts expanded while older years (2026 and 0005) collapse into clickable year pills. Artwork loads near the viewport with reserved space, progressive previews, and tiny blurred pill backgrounds."
       indexHref="/blog/test"
       indexLabel="Blog"
     >

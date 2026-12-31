@@ -265,8 +265,14 @@ export function usePageTransitionLifecycle({
       current.committed = true;
     if (!current.committed) return;
     const id = current.id;
-    // Let all loading-fallback layout effects settle before revealing the route.
-    const frame = window.requestAnimationFrame(() => {
+    let settled = false;
+    let frame = 0;
+    let fallbackTimer = 0;
+    const reveal = () => {
+      if (settled) return;
+      settled = true;
+      window.cancelAnimationFrame(frame);
+      window.clearTimeout(fallbackTimer);
       if (navigation.current.id !== id || navigation.current.phase !== 'waiting') return;
       if (
         !readiness.current.shellReady ||
@@ -276,8 +282,16 @@ export function usePageTransitionLifecycle({
         return;
       publish('entering');
       if (navigation.current.reducedMotion) finishReveal(id);
-    });
-    return () => window.cancelAnimationFrame(frame);
+    };
+    // Let all loading-fallback layout effects settle before revealing the route.
+    // Pair rAF with a short timer so backgrounded or rAF-throttled tabs never stall.
+    frame = window.requestAnimationFrame(reveal);
+    fallbackTimer = window.setTimeout(reveal, 64);
+    return () => {
+      settled = true;
+      window.cancelAnimationFrame(frame);
+      window.clearTimeout(fallbackTimer);
+    };
   }, [finishReveal, loadingFallbackCount, publish, shellReady, snapshot, routerPending]);
 
   useEffect(() => {

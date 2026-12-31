@@ -175,13 +175,25 @@ This sentence uses a repository-backed recording and keeps its highlight aligned
 
 const blogImageTokenTestContent = `# Blog Image Tokens
 
-This hidden Blog example shows that local image URLs use SHA-256 content fingerprints and immutable one-year caching. Editing an image gives it a new URL. Image tokens can load an existing Lore image or an image stored in an owner-shared folder. A missing token image renders the fingerprinted Blog cover fallback; this fixture uses the placeholder as its cover.
+This hidden Blog example shows that local image URLs use SHA-256 content fingerprints, server-cached progressive WebP previews (\`tiny\`, \`sm\`, \`md\`) that settle on the untouched full-resolution original, and orientation-aware framing with zero stray inner borders. Image tokens can load an existing Lore image or an image stored in an owner-shared folder. A missing token image renders the fingerprinted Blog cover fallback; this fixture uses the placeholder as its cover.
 
 ## Existing Lore image
 
 {{image: /lore/the-story-luna-midori/01-veiled-crossing-first-shift.png}}
 
-## Shared owner folder
+## Shared owner folder (portrait framing)
+
+Portrait images stay centered at full height with a soft \`tiny\` blurred side backdrop and tight aspect-ratio bounds so there are no empty bordered side strips.
+
+{{image: /shared/2026-12-16/wrapped-gift.png}}
+
+## Shared owner folder (landscape framing)
+
+Landscape images fill the available container width with no wasted top or bottom padding.
+
+{{image: /shared/2026-12-25/nova-third-chair-hovering-tour.png}}
+
+## Shared owner folder (WebP)
 
 {{image: /shared/the-story-luna-midori/01-veiled-crossing-first-shift.webp}}
 
