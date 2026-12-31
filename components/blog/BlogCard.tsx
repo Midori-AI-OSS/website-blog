@@ -21,7 +21,7 @@ import {
 } from '@/lib/theme/artPalette';
 import { toDarkMediumBackdropPalette } from '@/lib/theme/dynamicBackdrop';
 import type { ParsedPost } from '../../lib/blog/parser';
-import { PROGRESSIVE_PREVIEW_DELAY_MS } from './PostTokenImage';
+import { prefersReducedMotion, revealAfterDecode } from './PostTokenImage';
 import { useNearViewport } from './useNearViewport';
 
 const WEAVE_BLUE = '#bae6fd';
@@ -75,9 +75,13 @@ export const BlogCard = React.memo(
       [metadata.cover_image, placeholderImageUrl],
     );
     const [decorativeImageUrl, setDecorativeImageUrl] = React.useState(resolvedDecorativeImageUrl);
+    const [paletteLoaded, setPaletteLoaded] = React.useState(false);
+    const [tinyReady, setTinyReady] = React.useState(false);
     const [smLoaded, setSmLoaded] = React.useState(false);
-    const [showTinyPreview, setShowTinyPreview] = React.useState(false);
+    const [smRevealComplete, setSmRevealComplete] = React.useState(false);
     const [palette, setPalette] = React.useState<ExtractedPalette>(DEFAULT_ART_PALETTE);
+    const activeDecorativeUrlRef = React.useRef(decorativeImageUrl);
+    activeDecorativeUrlRef.current = decorativeImageUrl;
     const tinyArtworkUrl = React.useMemo(
       () => (decorativeImageUrl ? withImageTier(decorativeImageUrl, 'tiny') : ''),
       [decorativeImageUrl],
@@ -96,47 +100,13 @@ export const BlogCard = React.memo(
       setDecorativeImageUrl(resolvedDecorativeImageUrl);
     }, [resolvedDecorativeImageUrl]);
 
+    // Step 1: Fetch tiny (~2 KB) FIRST so card color tint & wipe appear before sm (~25 KB).
     React.useEffect(() => {
+      setPaletteLoaded(false);
+      setTinyReady(false);
       setSmLoaded(false);
-      setShowTinyPreview(false);
+      setSmRevealComplete(false);
 
-      if (!loadArtwork || !smArtworkUrl) {
-        return;
-      }
-
-      let active = true;
-      let loaded = false;
-      const timer =
-        hasTiers && typeof window !== 'undefined'
-          ? window.setTimeout(() => {
-              if (active && !loaded) setShowTinyPreview(true);
-            }, PROGRESSIVE_PREVIEW_DELAY_MS)
-          : null;
-
-      const image = new Image();
-      image.onload = () => {
-        if (!active) return;
-        loaded = true;
-        if (timer !== null) window.clearTimeout(timer);
-        setShowTinyPreview(false);
-        setSmLoaded(true);
-      };
-      image.onerror = () => {
-        if (!active) return;
-        if (timer !== null) window.clearTimeout(timer);
-        if (decorativeImageUrl !== placeholderImageUrl) {
-          setDecorativeImageUrl(placeholderImageUrl);
-        }
-      };
-      image.src = smArtworkUrl;
-
-      return () => {
-        active = false;
-        if (timer !== null) window.clearTimeout(timer);
-      };
-    }, [decorativeImageUrl, smArtworkUrl, hasTiers, placeholderImageUrl, loadArtwork]);
-
-    React.useEffect(() => {
       if (!loadArtwork || !decorativeImageUrl) {
         return;
       }
@@ -149,6 +119,8 @@ export const BlogCard = React.memo(
         });
         if (!active) return;
         setPalette(extracted);
+        setPaletteLoaded(true);
+        setTinyReady(true);
       };
 
       void syncPalette();
@@ -157,6 +129,46 @@ export const BlogCard = React.memo(
         active = false;
       };
     }, [decorativeImageUrl, loadArtwork]);
+
+    // Step 2: Load sm artwork after tiny resolves (or immediately for non-tiered external URLs).
+    React.useEffect(() => {
+      if (!loadArtwork || !smArtworkUrl || (hasTiers && !tinyReady)) {
+        return;
+      }
+
+      let active = true;
+      const expectedUrl = decorativeImageUrl;
+      const image = new Image();
+      image.onload = () => {
+        if (!active) return;
+        const reduced = prefersReducedMotion();
+        revealAfterDecode(image, () => {
+          if (!active || activeDecorativeUrlRef.current !== expectedUrl) return;
+          setSmLoaded(true);
+          if (reduced) setSmRevealComplete(true);
+        });
+      };
+      image.onerror = () => {
+        if (!active) return;
+        if (decorativeImageUrl !== placeholderImageUrl) {
+          setDecorativeImageUrl(placeholderImageUrl);
+        }
+      };
+      image.src = smArtworkUrl;
+
+      return () => {
+        active = false;
+      };
+    }, [decorativeImageUrl, smArtworkUrl, hasTiers, tinyReady, placeholderImageUrl, loadArtwork]);
+
+    // Safety timer so tiny preview always unmounts even if transitionend does not fire.
+    React.useEffect(() => {
+      if (!smLoaded || smRevealComplete) return;
+      const timer = window.setTimeout(() => {
+        setSmRevealComplete(true);
+      }, 350);
+      return () => window.clearTimeout(timer);
+    }, [smLoaded, smRevealComplete]);
 
     const tintStyles = React.useMemo(() => {
       if (!decorativeImageUrl) return null;
@@ -321,10 +333,9 @@ export const BlogCard = React.memo(
         sx={{
           position: 'relative',
           gap: 2,
-          transition: 'all 0.2s',
+          transition: 'all 0.2s, border-color 450ms ease-out',
           cursor: 'pointer',
           bgcolor: decorativeImageUrl ? 'rgba(4, 5, 9, 0.94)' : 'background.surface',
-          backgroundImage: tintStyles?.backgroundGradient,
           borderColor: tintStyles?.borderColor ?? 'rgba(255,255,255,0.08)',
           p: 2,
           overflow: 'hidden',
@@ -354,6 +365,26 @@ export const BlogCard = React.memo(
           }),
         }}
       >
+        {loadArtwork && decorativeImageUrl && tintStyles && (
+          <Box
+            component="span"
+            aria-hidden
+            data-card-tint-wipe={paletteLoaded ? 'revealed' : 'pending'}
+            sx={{
+              position: 'absolute',
+              inset: 0,
+              zIndex: 0,
+              pointerEvents: 'none',
+              backgroundImage: tintStyles.backgroundGradient,
+              clipPath: paletteLoaded ? 'inset(0 0% 0 0)' : 'inset(0 100% 0 0)',
+              transition: 'clip-path 550ms cubic-bezier(0.22, 1, 0.36, 1)',
+              '@media (prefers-reduced-motion: reduce)': {
+                clipPath: 'inset(0 0% 0 0)',
+                transition: 'none',
+              },
+            }}
+          />
+        )}
         {loadArtwork && decorativeImageUrl && (
           <Box
             aria-hidden
@@ -380,7 +411,7 @@ export const BlogCard = React.memo(
               },
             }}
           >
-            {showTinyPreview && hasTiers && !smLoaded && (
+            {hasTiers && tinyReady && !smRevealComplete && (
               <Box
                 component="span"
                 data-card-artwork-layer="tiny"
@@ -394,12 +425,22 @@ export const BlogCard = React.memo(
                   backgroundPosition: { xs: 'center 18%', sm: 'right 22%' },
                   opacity: { xs: 0.48, sm: 0.38 },
                   filter: 'blur(6px) saturate(1.08) contrast(1.06)',
+                  transition: 'opacity 250ms ease-out',
+                  '@media (prefers-reduced-motion: reduce)': {
+                    transition: 'none',
+                  },
                 }}
               />
             )}
             <Box
               component="span"
               data-card-artwork-layer="sm"
+              onTransitionEnd={(event) => {
+                if (event.target !== event.currentTarget || event.propertyName !== 'opacity') {
+                  return;
+                }
+                if (smLoaded && !smRevealComplete) setSmRevealComplete(true);
+              }}
               sx={{
                 position: 'absolute',
                 inset: 0,

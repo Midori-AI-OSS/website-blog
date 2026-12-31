@@ -85,6 +85,13 @@ describe('PostTokenImage', () => {
     });
 
     expect(wrapper?.getAttribute('data-image-state')).toBe('loaded');
+    // Skeleton stays mounted underneath while full-res opacity crossfade runs (zero flash).
+    expect(container.querySelector('[data-image-skeleton="true"]')).not.toBeNull();
+
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 440));
+    });
+
     expect(container.querySelector('[data-image-skeleton="true"]')).toBeNull();
     expect(container.querySelectorAll('img[data-post-image-layer="preview"]')).toHaveLength(0);
   });
@@ -138,7 +145,14 @@ describe('PostTokenImage', () => {
       foreground?.dispatchEvent(new testWindow.Event('load'));
     });
 
-    // Temporary previews unmount once untouched full-res original settles
+    // Temporary previews stay mounted during the crossfade so md -> full never flashes.
+    expect(container.querySelectorAll('img[data-post-image-layer="preview"]')).toHaveLength(2);
+
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 440));
+    });
+
+    // Temporary previews unmount once the crossfade completes.
     expect(container.querySelectorAll('img[data-post-image-layer="preview"]')).toHaveLength(0);
     expect(foreground?.getAttribute('src')).toBe(src);
   });

@@ -12,7 +12,24 @@ export const IMAGE_SKELETON_SHIMMER_KEYFRAMES = keyframes`
 `;
 
 export const PROGRESSIVE_PREVIEW_DELAY_MS = 40;
+export const IMAGE_REVEAL_FALLBACK_MS = 400;
 const COMPACT_SKELETON_HEIGHT_PX = 240;
+
+export function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+}
+
+export function revealAfterDecode(img: HTMLImageElement, onReady: () => void): void {
+  if (typeof img.decode === 'function') {
+    img.decode().then(onReady, onReady);
+    return;
+  }
+  onReady();
+}
 
 const RESET_MANAGED_IMG_SX = {
   '&&': {
@@ -53,6 +70,7 @@ interface ProgressiveState {
   activeSrc: string;
   fallbackDepth: number;
   fullLoaded: boolean;
+  fullRevealComplete: boolean;
   enableProgressive: boolean;
   tinyLoaded: boolean;
   midLoaded: boolean;
@@ -67,6 +85,7 @@ function createInitialState(src: string): ProgressiveState {
     activeSrc: src,
     fallbackDepth: 0,
     fullLoaded: false,
+    fullRevealComplete: false,
     enableProgressive: false,
     tinyLoaded: false,
     midLoaded: false,
@@ -85,6 +104,8 @@ function useProgressiveImage(
   const [state, setState] = useState<ProgressiveState>(() => createInitialState(requestedSrc));
   const fullImgRef = useRef<HTMLImageElement | null>(null);
   const previousRequestedSrcRef = useRef(requestedSrc);
+  const activeSrcRef = useRef(state.activeSrc);
+  activeSrcRef.current = state.activeSrc;
 
   useEffect(() => {
     if (previousRequestedSrcRef.current === requestedSrc) return;
@@ -105,6 +126,7 @@ function useProgressiveImage(
         return {
           ...prev,
           fullLoaded: true,
+          fullRevealComplete: true,
           enableProgressive: false,
           measuredSize: { width: img.naturalWidth, height: img.naturalHeight },
         };
@@ -125,18 +147,48 @@ function useProgressiveImage(
     return () => window.clearTimeout(timer);
   }, [state.activeSrc, state.fullLoaded, state.allFailed, hasTiers]);
 
+  // Safety timer so previews/skeleton always unmount even if transitionend doesn't fire.
+  useEffect(() => {
+    if (!state.fullLoaded || state.fullRevealComplete) return;
+    const expectedSrc = state.activeSrc;
+    const timer = window.setTimeout(() => {
+      setState((prev) => {
+        if (prev.activeSrc !== expectedSrc || prev.fullRevealComplete) return prev;
+        return { ...prev, fullRevealComplete: true, enableProgressive: false };
+      });
+    }, IMAGE_REVEAL_FALLBACK_MS);
+    return () => window.clearTimeout(timer);
+  }, [state.activeSrc, state.fullLoaded, state.fullRevealComplete]);
+
   const handleFullLoad = (event: React.SyntheticEvent<HTMLImageElement>) => {
     const img = event.currentTarget;
+    const expectedSrc = activeSrcRef.current;
     const measured =
       img.naturalWidth > 0 && img.naturalHeight > 0
         ? { width: img.naturalWidth, height: img.naturalHeight }
         : null;
-    setState((prev) => ({
-      ...prev,
-      fullLoaded: true,
-      enableProgressive: false,
-      measuredSize: measured ?? prev.measuredSize,
-    }));
+    const reduced = prefersReducedMotion();
+
+    revealAfterDecode(img, () => {
+      setState((prev) => {
+        if (prev.activeSrc !== expectedSrc) return prev;
+        return {
+          ...prev,
+          fullLoaded: true,
+          fullRevealComplete: reduced ? true : prev.fullRevealComplete,
+          enableProgressive: reduced ? false : prev.enableProgressive,
+          measuredSize: measured ?? prev.measuredSize,
+        };
+      });
+    });
+  };
+
+  const handleFullTransitionEnd = (event: React.TransitionEvent<HTMLImageElement>) => {
+    if (event.target !== event.currentTarget || event.propertyName !== 'opacity') return;
+    setState((prev) => {
+      if (!prev.fullLoaded || prev.fullRevealComplete) return prev;
+      return { ...prev, fullRevealComplete: true, enableProgressive: false };
+    });
   };
 
   const handleFullError = () => {
@@ -185,6 +237,7 @@ function useProgressiveImage(
     hasTiers,
     fullImgRef,
     handleFullLoad,
+    handleFullTransitionEnd,
     handleFullError,
     handleTinyLoad,
     handleMidLoad,
@@ -214,6 +267,7 @@ export function PostTokenImage({
     hasTiers,
     fullImgRef,
     handleFullLoad,
+    handleFullTransitionEnd,
     handleFullError,
     handleTinyLoad,
     handleMidLoad,
@@ -227,9 +281,9 @@ export function PostTokenImage({
     resolvedSize && resolvedSize.width > 0 && resolvedSize.height > 0 ? resolvedSize : null;
   const hasAspectRatio = validSize !== null;
   const isPortrait = validSize ? validSize.height > validSize.width : false;
-  const showSkeleton = !state.fullLoaded && !state.allFailed;
+  const showSkeleton = !state.fullRevealComplete && !state.allFailed;
   const showProgressivePreviews =
-    state.enableProgressive && hasTiers && !state.fullLoaded && !state.allFailed;
+    state.enableProgressive && hasTiers && !state.fullRevealComplete && !state.allFailed;
   const orientation = validSize ? (isPortrait ? 'portrait' : 'landscape') : 'unknown';
 
   const frameSx = {
@@ -334,7 +388,7 @@ export function PostTokenImage({
             aria-hidden="true"
             sx={{
               ...IMAGE_SKELETON_SX,
-              opacity: state.midLoaded ? 0 : 1,
+              opacity: 1,
             }}
           />
         )}
@@ -360,7 +414,7 @@ export function PostTokenImage({
                 transform: 'scale(1.04)',
                 zIndex: 1,
                 pointerEvents: 'none',
-                opacity: state.tinyLoaded && !state.midLoaded ? 1 : 0,
+                opacity: state.tinyLoaded ? 1 : 0,
                 transition: 'opacity 250ms ease-out',
                 '@media (prefers-reduced-motion: reduce)': {
                   transition: 'none',
@@ -405,6 +459,7 @@ export function PostTokenImage({
           loading="lazy"
           decoding="async"
           onLoad={handleFullLoad}
+          onTransitionEnd={handleFullTransitionEnd}
           onError={handleFullError}
           sx={{
             position: hasAspectRatio ? 'absolute' : 'relative',
@@ -443,6 +498,7 @@ export function PostMarkdownImage({ src, alt, title, intrinsicSize }: PostMarkdo
     hasTiers,
     fullImgRef,
     handleFullLoad,
+    handleFullTransitionEnd,
     handleFullError,
     handleTinyLoad,
     handleMidLoad,
@@ -450,9 +506,9 @@ export function PostMarkdownImage({ src, alt, title, intrinsicSize }: PostMarkdo
 
   const resolvedSize = state.measuredSize ?? intrinsicSize;
   const hasAspectRatio = Boolean(resolvedSize && resolvedSize.width > 0 && resolvedSize.height > 0);
-  const showSkeleton = !state.fullLoaded && !state.allFailed;
+  const showSkeleton = !state.fullRevealComplete && !state.allFailed;
   const showProgressivePreviews =
-    state.enableProgressive && hasTiers && !state.fullLoaded && !state.allFailed;
+    state.enableProgressive && hasTiers && !state.fullRevealComplete && !state.allFailed;
 
   return (
     <Box
@@ -490,7 +546,7 @@ export function PostMarkdownImage({ src, alt, title, intrinsicSize }: PostMarkdo
           aria-hidden="true"
           sx={{
             ...IMAGE_SKELETON_SX,
-            opacity: state.midLoaded ? 0 : 1,
+            opacity: 1,
           }}
         />
       )}
@@ -516,7 +572,7 @@ export function PostMarkdownImage({ src, alt, title, intrinsicSize }: PostMarkdo
               transform: 'scale(1.04)',
               zIndex: 1,
               pointerEvents: 'none',
-              opacity: state.tinyLoaded && !state.midLoaded ? 1 : 0,
+              opacity: state.tinyLoaded ? 1 : 0,
               transition: 'opacity 250ms ease-out',
               '@media (prefers-reduced-motion: reduce)': {
                 transition: 'none',
@@ -562,6 +618,7 @@ export function PostMarkdownImage({ src, alt, title, intrinsicSize }: PostMarkdo
         loading="lazy"
         decoding="async"
         onLoad={handleFullLoad}
+        onTransitionEnd={handleFullTransitionEnd}
         onError={handleFullError}
         sx={{
           position: hasAspectRatio ? 'absolute' : 'relative',

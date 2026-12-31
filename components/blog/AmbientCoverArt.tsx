@@ -3,7 +3,13 @@
 import { Box, Card } from '@mui/joy';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { type ImageVariantTier, withImageTier } from '@/lib/content/imageUrl';
-import { IMAGE_SKELETON_SX, PROGRESSIVE_PREVIEW_DELAY_MS } from './PostTokenImage';
+import {
+  IMAGE_REVEAL_FALLBACK_MS,
+  IMAGE_SKELETON_SX,
+  PROGRESSIVE_PREVIEW_DELAY_MS,
+  prefersReducedMotion,
+  revealAfterDecode,
+} from './PostTokenImage';
 import { useNearViewport } from './useNearViewport';
 
 export const AMBIENT_PULSE_KEYFRAMES = {
@@ -46,6 +52,7 @@ export function AmbientCoverArt({
     useNearViewport<HTMLDivElement>(deferArtwork);
   const [coverIsLandscape, setCoverIsLandscape] = useState<boolean | null>(null);
   const [isLoaded, setIsLoaded] = useState(false);
+  const [fullRevealComplete, setFullRevealComplete] = useState(false);
   const [enableProgressive, setEnableProgressive] = useState(false);
   const [tinyLoaded, setTinyLoaded] = useState(false);
   const [midLoaded, setMidLoaded] = useState(false);
@@ -64,6 +71,7 @@ export function AmbientCoverArt({
     lastFailedUrlRef.current = null;
     setCoverIsLandscape(null);
     setIsLoaded(false);
+    setFullRevealComplete(false);
     setEnableProgressive(false);
     setTinyLoaded(false);
     setMidLoaded(false);
@@ -77,6 +85,7 @@ export function AmbientCoverArt({
       const landscape = img.naturalWidth > img.naturalHeight;
       setCoverIsLandscape(landscape);
       setIsLoaded(true);
+      setFullRevealComplete(true);
       setEnableProgressive(false);
       return;
     }
@@ -90,6 +99,17 @@ export function AmbientCoverArt({
     return () => window.clearTimeout(timer);
   }, [loadArtwork, isLoaded, hasTiers]);
 
+  useEffect(() => {
+    if (!isLoaded || fullRevealComplete) return;
+    const expectedUrl = coverImageUrl;
+    const timer = window.setTimeout(() => {
+      if (previousCoverImageUrlRef.current !== expectedUrl) return;
+      setFullRevealComplete(true);
+      setEnableProgressive(false);
+    }, IMAGE_REVEAL_FALLBACK_MS);
+    return () => window.clearTimeout(timer);
+  }, [coverImageUrl, isLoaded, fullRevealComplete]);
+
   const handleImageError = () => {
     if (lastFailedUrlRef.current === coverImageUrl) return;
     lastFailedUrlRef.current = coverImageUrl;
@@ -100,7 +120,8 @@ export function AmbientCoverArt({
   const isLandscape = intrinsicSize
     ? intrinsicSize.width > intrinsicSize.height
     : coverIsLandscape === true;
-  const showProgressivePreviews = loadArtwork && enableProgressive && hasTiers && !isLoaded;
+  const showProgressivePreviews =
+    loadArtwork && enableProgressive && hasTiers && !fullRevealComplete;
 
   const foreground = loadArtwork ? (
     <Box
@@ -111,15 +132,31 @@ export function AmbientCoverArt({
       loading="lazy"
       decoding="async"
       onError={handleImageError}
+      onTransitionEnd={(event) => {
+        if (event.target !== event.currentTarget || event.propertyName !== 'opacity') return;
+        if (!isLoaded || fullRevealComplete) return;
+        setFullRevealComplete(true);
+        setEnableProgressive(false);
+      }}
       onLoad={(event) => {
         const img = event.currentTarget;
-        setIsLoaded(true);
-        setEnableProgressive(false);
-        if (img.naturalWidth > 0 && img.naturalHeight > 0) {
-          const landscape = img.naturalWidth > img.naturalHeight;
-          setCoverIsLandscape(landscape);
-          onAspectRatioChange?.(landscape);
-        }
+        const expectedUrl = coverImageUrl;
+        const hasDims = img.naturalWidth > 0 && img.naturalHeight > 0;
+        const landscape = hasDims ? img.naturalWidth > img.naturalHeight : null;
+        const reduced = prefersReducedMotion();
+
+        revealAfterDecode(img, () => {
+          if (previousCoverImageUrlRef.current !== expectedUrl) return;
+          setIsLoaded(true);
+          if (reduced) {
+            setFullRevealComplete(true);
+            setEnableProgressive(false);
+          }
+          if (landscape !== null) {
+            setCoverIsLandscape(landscape);
+            onAspectRatioChange?.(landscape);
+          }
+        });
       }}
       sx={{
         position: intrinsicSize ? 'absolute' : 'relative',
@@ -222,13 +259,13 @@ export function AmbientCoverArt({
             aspectRatio: `${intrinsicSize.width} / ${intrinsicSize.height}`,
           }}
         >
-          {!isLoaded && (
+          {!fullRevealComplete && (
             <Box
               data-image-skeleton="true"
               aria-hidden="true"
               sx={{
                 ...IMAGE_SKELETON_SX,
-                opacity: midLoaded ? 0 : 1,
+                opacity: 1,
               }}
             />
           )}
@@ -254,7 +291,7 @@ export function AmbientCoverArt({
                   transform: 'scale(1.04)',
                   zIndex: 1,
                   pointerEvents: 'none',
-                  opacity: tinyLoaded && !midLoaded ? 1 : 0,
+                  opacity: tinyLoaded ? 1 : 0,
                   transition: 'opacity 250ms ease-out',
                   '@media (prefers-reduced-motion: reduce)': {
                     transition: 'none',

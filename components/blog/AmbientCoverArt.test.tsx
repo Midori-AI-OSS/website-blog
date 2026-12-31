@@ -54,8 +54,12 @@ function installDom() {
     MutationObserver: testWindow.MutationObserver,
     IntersectionObserver: TestObserver,
     Image: class {
+      crossOrigin = '';
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
       set src(url: string) {
         requestedImages.push(url);
+        queueMicrotask(() => this.onload?.());
       }
     },
     SyntaxError,
@@ -222,9 +226,12 @@ describe('AmbientCoverArt', () => {
       await flushEffects();
     });
     expect(container.querySelector('div[aria-hidden]') !== null).toBe(true);
+    expect(
+      container.querySelector('[data-card-tint-wipe]')?.getAttribute('data-card-tint-wipe'),
+    ).toBe('revealed');
     expect(requestedImages).toEqual([
-      `/api/blog-images/deferred-card.png?v=${'a'.repeat(64)}&tier=sm`,
       `/api/blog-images/deferred-card.png?v=${'a'.repeat(64)}&tier=tiny`,
+      `/api/blog-images/deferred-card.png?v=${'a'.repeat(64)}&tier=sm`,
     ]);
     expect(observer?.disconnected).toBe(true);
 
@@ -256,6 +263,13 @@ describe('AmbientCoverArt', () => {
     await act(async () => {
       images[1]?.dispatchEvent(new testWindow.Event('load'));
       await flushEffects();
+    });
+
+    // Skeleton remains mounted underneath while foreground dissolves in.
+    expect(container.querySelector('[data-image-skeleton="true"]')).not.toBeNull();
+
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 440));
     });
 
     expect(container.querySelector('[data-image-skeleton="true"]')).toBeNull();
