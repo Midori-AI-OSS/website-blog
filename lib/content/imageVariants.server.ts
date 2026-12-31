@@ -1,10 +1,11 @@
-import { randomBytes } from 'node:crypto';
 import {
   access,
   mkdir,
+  mkdtemp,
   readdir,
   readFile,
   rename,
+  rm,
   stat,
   unlink,
   writeFile,
@@ -192,15 +193,17 @@ function schedulePrune(cacheDir: string, budgetBytes: number): void {
 
 async function writeVariantAtomically(variantPath: string, data: Buffer): Promise<void> {
   const dir = join(variantPath, '..');
-  await mkdir(dir, { recursive: true });
-  const tempPath = `${variantPath}.${process.pid}.${randomBytes(6).toString('hex')}.tmp`;
+  await mkdir(dir, { recursive: true, mode: 0o700 });
+  const tempDir = await mkdtemp(join(dir, '.website-blog-image-variant-'));
+  const tempPath = join(tempDir, 'variant.webp');
   try {
-    await writeFile(tempPath, data);
+    await writeFile(tempPath, data, { flag: 'wx', mode: 0o600 });
     await rename(tempPath, variantPath);
   } catch (error) {
-    await unlink(tempPath).catch(() => undefined);
+    await rm(tempDir, { recursive: true, force: true }).catch(() => undefined);
     throw error;
   }
+  await rm(tempDir, { recursive: true, force: true }).catch(() => undefined);
 }
 
 export interface GetOrCreateImageVariantOptions {

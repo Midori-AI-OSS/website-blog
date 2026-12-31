@@ -55,7 +55,7 @@ describe('imageVariants.server', () => {
     expect(hasActiveImageRequests()).toBe(false);
   });
 
-  test('generates and caches tiny, sm, and md WebP variants atomically in cacheDir', async () => {
+  test('generates and caches private tiny, sm, and md WebP variants atomically in cacheDir', async () => {
     const filepath = join(process.cwd(), 'public/shared/2026-12-16/wrapped-gift.png');
     const sourceBytes = await readFile(filepath);
     const fingerprint = createHash('sha256').update(sourceBytes).digest('hex');
@@ -104,6 +104,7 @@ describe('imageVariants.server', () => {
     const diskPath = getImageVariantDiskPath(fingerprint, 'tiny', cacheDir);
     const diskBytes = await readFile(diskPath);
     expect(diskBytes.equals(tiny.data)).toBe(true);
+    expect((await stat(diskPath)).mode & 0o777).toBe(0o600);
 
     // Prune budget smaller than total size removes oldest entries cleanly
     const totalSize =
