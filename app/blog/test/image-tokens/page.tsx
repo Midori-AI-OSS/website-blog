@@ -24,7 +24,7 @@ export default async function BlogImageTokensTestPage() {
   return (
     <TestPageShell
       title="Blog image tokens"
-      description="This page shows portrait and landscape Blog image tokens with SHA-256 fingerprints, server-cached progressive previews (tiny immutable, sm/md no-store) settling on the untouched full-resolution original, and the placeholder fallback for a missing image."
+      description="This page shows portrait and landscape Blog image tokens with SHA-256 fingerprints, server-cached progressive previews (tiny/sm immutable, md no-store) settling on the untouched full-resolution original, and the placeholder fallback for a missing image."
       indexHref="/blog/test"
       indexLabel="Blog"
     >

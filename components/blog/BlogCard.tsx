@@ -12,7 +12,7 @@ import { ArrowRight, Calendar, Tag, User } from 'lucide-react';
 import Link from 'next/link';
 import * as React from 'react';
 import { shouldInsertSpaceBetweenTitleSegments } from '@/lib/blog/titleSegments';
-import { resolvePostCoverImageUrl } from '@/lib/content/imageUrl';
+import { resolvePostCoverImageUrl, withImageTier } from '@/lib/content/imageUrl';
 import {
   DEFAULT_ART_PALETTE,
   type ExtractedPalette,
@@ -21,6 +21,7 @@ import {
 } from '@/lib/theme/artPalette';
 import { toDarkMediumBackdropPalette } from '@/lib/theme/dynamicBackdrop';
 import type { ParsedPost } from '../../lib/blog/parser';
+import { PROGRESSIVE_PREVIEW_DELAY_MS } from './PostTokenImage';
 import { useNearViewport } from './useNearViewport';
 
 const WEAVE_BLUE = '#bae6fd';
@@ -74,7 +75,18 @@ export const BlogCard = React.memo(
       [metadata.cover_image, placeholderImageUrl],
     );
     const [decorativeImageUrl, setDecorativeImageUrl] = React.useState(resolvedDecorativeImageUrl);
+    const [smLoaded, setSmLoaded] = React.useState(false);
+    const [showTinyPreview, setShowTinyPreview] = React.useState(false);
     const [palette, setPalette] = React.useState<ExtractedPalette>(DEFAULT_ART_PALETTE);
+    const tinyArtworkUrl = React.useMemo(
+      () => (decorativeImageUrl ? withImageTier(decorativeImageUrl, 'tiny') : ''),
+      [decorativeImageUrl],
+    );
+    const smArtworkUrl = React.useMemo(
+      () => (decorativeImageUrl ? withImageTier(decorativeImageUrl, 'sm') : ''),
+      [decorativeImageUrl],
+    );
+    const hasTiers = Boolean(decorativeImageUrl && tinyArtworkUrl !== decorativeImageUrl);
 
     // Extract date from filename if not in metadata (YYYY-MM-DD format)
     const dateFromFilename = filename.match(/^\d{4}-\d{2}-\d{2}/)?.[0];
@@ -85,23 +97,44 @@ export const BlogCard = React.memo(
     }, [resolvedDecorativeImageUrl]);
 
     React.useEffect(() => {
-      if (!loadArtwork || decorativeImageUrl === placeholderImageUrl) {
+      setSmLoaded(false);
+      setShowTinyPreview(false);
+
+      if (!loadArtwork || !smArtworkUrl) {
         return;
       }
 
       let active = true;
+      let loaded = false;
+      const timer =
+        hasTiers && typeof window !== 'undefined'
+          ? window.setTimeout(() => {
+              if (active && !loaded) setShowTinyPreview(true);
+            }, PROGRESSIVE_PREVIEW_DELAY_MS)
+          : null;
+
       const image = new Image();
+      image.onload = () => {
+        if (!active) return;
+        loaded = true;
+        if (timer !== null) window.clearTimeout(timer);
+        setShowTinyPreview(false);
+        setSmLoaded(true);
+      };
       image.onerror = () => {
-        if (active) {
+        if (!active) return;
+        if (timer !== null) window.clearTimeout(timer);
+        if (decorativeImageUrl !== placeholderImageUrl) {
           setDecorativeImageUrl(placeholderImageUrl);
         }
       };
-      image.src = decorativeImageUrl;
+      image.src = smArtworkUrl;
 
       return () => {
         active = false;
+        if (timer !== null) window.clearTimeout(timer);
       };
-    }, [decorativeImageUrl, placeholderImageUrl, loadArtwork]);
+    }, [decorativeImageUrl, smArtworkUrl, hasTiers, placeholderImageUrl, loadArtwork]);
 
     React.useEffect(() => {
       if (!loadArtwork || !decorativeImageUrl) {
@@ -324,6 +357,7 @@ export const BlogCard = React.memo(
         {loadArtwork && decorativeImageUrl && (
           <Box
             aria-hidden
+            data-card-artwork="true"
             sx={{
               position: 'absolute',
               top: 0,
@@ -332,25 +366,57 @@ export const BlogCard = React.memo(
               left: { xs: 0, sm: 'auto' },
               width: { xs: '100%', sm: '45%', md: '45%' },
               pointerEvents: 'none',
-              backgroundImage: `url(${decorativeImageUrl})`,
-              backgroundRepeat: 'no-repeat',
-              backgroundSize: 'cover',
               transform: { xs: 'scale(0.97)', sm: 'scale(0.96)' },
               transformOrigin: { xs: 'center center', sm: 'center right' },
-              backgroundPosition: { xs: 'center 18%', sm: 'right 22%' },
-              opacity: { xs: 0.52, sm: 0.42 },
-              filter: 'blur(1.6px) saturate(1.08) contrast(1.06)',
               clipPath: { xs: 'none', sm: 'polygon(20% 0, 100% 0, 100% 100%, 35% 100%)' },
               '&::after': {
                 content: '""',
                 position: 'absolute',
                 inset: 0,
+                zIndex: 2,
                 background:
                   tintStyles?.decorativeOverlay ??
                   'linear-gradient(to right, rgba(19, 10, 30, 0.98) 0%, rgba(19, 10, 30, 0.65) 28%, rgba(19, 10, 30, 0) 72%)',
               },
             }}
-          />
+          >
+            {showTinyPreview && hasTiers && !smLoaded && (
+              <Box
+                component="span"
+                data-card-artwork-layer="tiny"
+                sx={{
+                  position: 'absolute',
+                  inset: 0,
+                  zIndex: 0,
+                  backgroundImage: `url(${tinyArtworkUrl})`,
+                  backgroundRepeat: 'no-repeat',
+                  backgroundSize: 'cover',
+                  backgroundPosition: { xs: 'center 18%', sm: 'right 22%' },
+                  opacity: { xs: 0.48, sm: 0.38 },
+                  filter: 'blur(6px) saturate(1.08) contrast(1.06)',
+                }}
+              />
+            )}
+            <Box
+              component="span"
+              data-card-artwork-layer="sm"
+              sx={{
+                position: 'absolute',
+                inset: 0,
+                zIndex: 1,
+                backgroundImage: `url(${smArtworkUrl})`,
+                backgroundRepeat: 'no-repeat',
+                backgroundSize: 'cover',
+                backgroundPosition: { xs: 'center 18%', sm: 'right 22%' },
+                opacity: !hasTiers || smLoaded ? { xs: 0.52, sm: 0.42 } : 0,
+                filter: 'blur(1.6px) saturate(1.08) contrast(1.06)',
+                transition: 'opacity 300ms ease-out',
+                '@media (prefers-reduced-motion: reduce)': {
+                  transition: 'none',
+                },
+              }}
+            />
+          </Box>
         )}
         <CardContent
           sx={{

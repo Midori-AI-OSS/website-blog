@@ -223,8 +223,8 @@ describe('AmbientCoverArt', () => {
     });
     expect(container.querySelector('div[aria-hidden]') !== null).toBe(true);
     expect(requestedImages).toEqual([
-      `/api/blog-images/deferred-card.png?v=${'a'.repeat(64)}`,
-      `/api/blog-images/deferred-card.png?v=${'a'.repeat(64)}`,
+      `/api/blog-images/deferred-card.png?v=${'a'.repeat(64)}&tier=sm`,
+      `/api/blog-images/deferred-card.png?v=${'a'.repeat(64)}&tier=tiny`,
     ]);
     expect(observer?.disconnected).toBe(true);
 

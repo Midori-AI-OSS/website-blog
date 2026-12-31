@@ -114,7 +114,7 @@ describe('imageVariants.server', () => {
     expect(removed).toBeGreaterThanOrEqual(1);
   });
 
-  test('serves immutable cache header for full and tiny, no-store for sm and md, and 400 for invalid tier', async () => {
+  test('serves immutable cache header for full, tiny, and sm, no-store for md, and 400 for invalid tier', async () => {
     const filepath = join(process.cwd(), 'public/blog/2026-05-07.png');
     const sourceBytes = await readFile(filepath);
     const fingerprint = createHash('sha256').update(sourceBytes).digest('hex');
@@ -150,7 +150,7 @@ describe('imageVariants.server', () => {
     expect(tiny.headers.get('Content-Type')).toBe('image/webp');
 
     expect(sm.status).toBe(200);
-    expect(sm.headers.get('Cache-Control')).toBe('no-store');
+    expect(sm.headers.get('Cache-Control')).toBe('public, max-age=31536000, immutable');
     expect(sm.headers.get('Content-Type')).toBe('image/webp');
 
     expect(md.status).toBe(200);

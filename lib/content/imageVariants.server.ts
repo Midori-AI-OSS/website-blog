@@ -33,7 +33,7 @@ export const IMAGE_VARIANT_SPECS: Record<ImageVariantTier, ImageVariantSpec> = {
   sm: {
     maxEdge: 480,
     quality: 75,
-    cacheControl: 'no-store',
+    cacheControl: 'public, max-age=31536000, immutable',
   },
   md: {
     maxEdge: 1080,

@@ -3,6 +3,7 @@
 import { keyframes } from '@emotion/react';
 import { Box, Stack, Typography } from '@mui/joy';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { withImageTier } from '@/lib/content/imageUrl';
 
 const VISIBLE_CAP = 10;
 const HALF_WINDOW = Math.floor(VISIBLE_CAP / 2);
@@ -148,6 +149,7 @@ export function GamePicker({ games }: GamePickerProps) {
         {visibleGames.map((game) => {
           const isActive = activeSlug === game.slug;
           const timing = breatheTimings.get(game.slug) ?? { dur: 5, delay: 0 };
+          const pillCoverUrl = game.coverUrl ? withImageTier(game.coverUrl, 'tiny') : null;
 
           return (
             <Box
@@ -175,7 +177,7 @@ export function GamePicker({ games }: GamePickerProps) {
                   justifyContent: 'center',
                   p: 0,
                   transition: 'box-shadow 0.2s ease, filter 0.2s ease',
-                  ...(!game.coverUrl && { bgcolor: '#8b5cf6' }),
+                  ...(!pillCoverUrl && { bgcolor: '#8b5cf6' }),
                   ...(isActive && {
                     boxShadow: '0 0 0 2px rgba(255,255,255,0.9)',
                   }),
@@ -183,12 +185,12 @@ export function GamePicker({ games }: GamePickerProps) {
                     filter: 'brightness(1.15)',
                   },
                   animation: `${breathePulse} ${timing.dur}s ease-in-out ${timing.delay}s infinite`,
-                  ...(game.coverUrl && {
+                  ...(pillCoverUrl && {
                     '&::before': {
                       content: '""',
                       position: 'absolute',
                       inset: -4,
-                      backgroundImage: `url(${game.coverUrl})`,
+                      backgroundImage: `url(${pillCoverUrl})`,
                       backgroundSize: 'cover',
                       backgroundPosition: 'center',
                       filter: 'blur(8px)',

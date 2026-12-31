@@ -3,6 +3,7 @@
 import { keyframes } from '@emotion/react';
 import { Box, Stack, Tooltip, Typography } from '@mui/joy';
 import { useEffect, useMemo, useRef } from 'react';
+import { withImageTier } from '@/lib/content/imageUrl';
 import type { PovSibling } from '@/lib/lore/loader';
 import { usePageTransition } from './PageTransitionProvider';
 
@@ -80,7 +81,8 @@ export function PovPicker({ siblings, gameCoverImage }: PovPickerProps) {
       <Stack spacing={1}>
         {siblings.map((sibling) => {
           const timing = breatheTimings.get(sibling.slug) ?? { dur: 5, delay: 0 };
-          const coverUrl = sibling.coverImage ?? gameCoverImage;
+          const rawCoverUrl = sibling.coverImage ?? gameCoverImage;
+          const coverUrl = rawCoverUrl ? withImageTier(rawCoverUrl, 'tiny') : undefined;
 
           return (
             <Tooltip

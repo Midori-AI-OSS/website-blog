@@ -504,9 +504,16 @@ export async function fingerprintLoreGameGroups(
             )
           : Promise.resolve(undefined),
       ]);
+      const coverDimensions = coverImage
+        ? await getDimensionsForFingerprintedUrl(coverImage, false)
+        : undefined;
       return {
         ...group,
-        game: { ...group.game, coverImage },
+        game: {
+          ...group.game,
+          coverImage,
+          ...(coverDimensions ? { coverDimensions } : {}),
+        },
         posts,
       };
     }),

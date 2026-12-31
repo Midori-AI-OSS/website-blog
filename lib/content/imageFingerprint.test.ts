@@ -11,6 +11,7 @@ import { imageByteCache } from './imageByteCache.server';
 import {
   fingerprintArchivePeriods,
   fingerprintImageSource,
+  fingerprintLoreGameGroups,
   fingerprintPostImages,
   getFileFingerprint,
   getFingerprintedPlaceholderImageUrl,
@@ -265,5 +266,26 @@ describe('image fingerprints and image response caching', () => {
           d.height === 941,
       ),
     ).toBe(true);
+  });
+
+  test('populates game.coverDimensions in fingerprintLoreGameGroups', async () => {
+    const [group] = await fingerprintLoreGameGroups([
+      {
+        game: {
+          slug: 'test-game',
+          title: 'Test Game',
+          summary: 'Summary',
+          coverImage: '/lore/luna-lux-maboroshi.png',
+          povsEnabled: true,
+          fullStoryPov: 'luna',
+        },
+        posts: [],
+        characters: [],
+      },
+    ]);
+
+    expect(group?.game.coverImage).toContain('/lore/luna-lux-maboroshi.png?v=');
+    expect(group?.game.coverDimensions?.width).toBeGreaterThan(0);
+    expect(group?.game.coverDimensions?.height).toBeGreaterThan(0);
   });
 });

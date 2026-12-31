@@ -158,6 +158,17 @@ function getGameCoverImage(gameCoverImage: string | undefined, posts: ParsedPost
   return transformPostImageUrl(firstPostCover);
 }
 
+function getGameCoverDimensions(group: LoreGameGroup) {
+  if (typeof group.game.coverImage === 'string' && group.game.coverImage.trim()) {
+    return group.game.coverDimensions;
+  }
+
+  const firstPostWithCover = group.posts.find(
+    (post) => typeof post.metadata.cover_image === 'string' && post.metadata.cover_image.trim(),
+  );
+  return firstPostWithCover?.coverDimensions;
+}
+
 function buildFullStoryHref(gameSlug: string): string {
   return `/lore/game/${gameSlug}/full-story`;
 }
@@ -263,6 +274,7 @@ export function LoreListPageClient({ gameGroups, placeholderImageUrl }: LoreList
       <Stack spacing={3}>
         {groupsWithUiState.map((group) => {
           const cover = getGameCoverImage(group.game.coverImage, group.posts);
+          const coverDimensions = getGameCoverDimensions(group);
           const povLabel = toSentenceCase(group.game.fullStoryPov.replace(/-/g, ' '));
           const prevPage = prevPageByGame.current[group.game.slug];
           let animationName: string | undefined;
@@ -461,6 +473,8 @@ export function LoreListPageClient({ gameGroups, placeholderImageUrl }: LoreList
                 <Box sx={{ width: '100%', minWidth: 0 }}>
                   {cover ? (
                     <AmbientCoverArt
+                      deferArtwork
+                      intrinsicSize={coverDimensions}
                       coverImageUrl={cover}
                       alt={`${group.game.title} cover`}
                       minHeight={{ xs: '100px', sm: '100px' }}
