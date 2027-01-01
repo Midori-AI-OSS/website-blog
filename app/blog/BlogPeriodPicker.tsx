@@ -2,7 +2,7 @@
 
 import { keyframes } from '@emotion/react';
 import { Box, Stack, Typography } from '@mui/joy';
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useNearViewport } from '@/components/blog/useNearViewport';
 
@@ -24,11 +24,25 @@ const slideIn = keyframes`
   to { opacity: 1; transform: translateY(0); }
 `;
 
+export const OFFSCREEN_LEFT_PX = 190;
+const DEFAULT_WINDUP_PX = 5;
+
 export interface PeriodPickerItem {
   slug: string;
   year?: number;
   title: string;
   coverUrl: string | null;
+  postCount?: number;
+}
+
+export interface MonthPillMotion {
+  overshootPx: number;
+  enterDurationMs: number;
+  exitDurationMs: number;
+  enterDelayMs: number;
+  exitDelayMs: number;
+  enterEasing: string;
+  exitEasing: string;
 }
 
 interface PeriodPickerProps {
@@ -61,6 +75,113 @@ function getItemYear(item: PeriodPickerItem): number {
   if (typeof item.year === 'number' && Number.isFinite(item.year)) return item.year;
   const parsed = Number(item.slug.split('-')[0]);
   return Number.isFinite(parsed) ? parsed : 0;
+}
+
+export function buildSpringInLinearEasing(
+  overshootPx: number,
+  distancePx = OFFSCREEN_LEFT_PX,
+): string {
+  const amp = Math.max(0, overshootPx) / Math.max(1, distancePx);
+  const peakT = 0.46;
+  const intervals = 24;
+  const stops: number[] = [];
+
+  for (let i = 0; i <= intervals; i++) {
+    const t = i / intervals;
+    let val: number;
+    if (i === 0) {
+      val = 0;
+    } else if (i === intervals) {
+      val = 1;
+    } else if (t <= peakT) {
+      const u = t / peakT;
+      val = (1 + amp) * (1 - (1 - u) ** 2.4);
+    } else {
+      const v = (t - peakT) / (1 - peakT);
+      const envelope = (1 - v) ** 2.2 * (1 + 2.2 * v);
+      val = 1 + amp * envelope * Math.cos(2.4 * Math.PI * v);
+    }
+    stops.push(Number(val.toFixed(4)));
+  }
+
+  return `linear(${stops.join(', ')})`;
+}
+
+export function buildWindUpOutLinearEasing(
+  windUpPx = DEFAULT_WINDUP_PX,
+  distancePx = OFFSCREEN_LEFT_PX,
+): string {
+  const wind = Math.max(0, windUpPx) / Math.max(1, distancePx);
+  const windT = 0.24;
+  const intervals = 20;
+  const stops: number[] = [];
+
+  for (let i = 0; i <= intervals; i++) {
+    const t = i / intervals;
+    let val: number;
+    if (i === 0) {
+      val = 0;
+    } else if (i === intervals) {
+      val = 1;
+    } else if (t <= windT) {
+      const u = t / windT;
+      val = -wind * Math.sin((Math.PI / 2) * u);
+    } else {
+      const v = (t - windT) / (1 - windT);
+      val = -wind + (1 + wind) * v ** 2.1;
+    }
+    stops.push(Number(val.toFixed(4)));
+  }
+
+  return `linear(${stops.join(', ')})`;
+}
+
+export function getMonthPillMotion(
+  item: PeriodPickerItem,
+  index: number,
+  totalCount: number,
+): MonthPillMotion {
+  const count = Math.max(1, item.postCount ?? 1);
+  const momentum = Math.min(1, Math.log2(count) / Math.log2(12));
+  const slugSeed = hashSlug(item.slug);
+  const bounceJitter = ((slugSeed % 201) - 100) / 100;
+  const durJitter = (((slugSeed >>> 8) % 201) - 100) / 100;
+  const delayJitter = (((slugSeed >>> 16) % 201) - 100) / 100;
+
+  const overshootPx = Number((11.5 + momentum * 3.6 + bounceJitter * 1.4).toFixed(2));
+  const enterDurationMs = Math.round(395 + momentum * 55 + durJitter * 15);
+  const exitDurationMs = Math.round(360 + durJitter * 15);
+
+  const safeTotal = Math.max(1, totalCount);
+  const stepMs = Math.min(56, Math.max(28, Math.round(220 / safeTotal)));
+  const jitterMs = Math.round(delayJitter * 12);
+  const enterDelayMs = index <= 0 ? 0 : Math.max(8, index * stepMs + jitterMs);
+  const reverseIndex = Math.max(0, safeTotal - 1 - index);
+  const exitDelayMs = reverseIndex <= 0 ? 0 : Math.max(8, reverseIndex * stepMs + jitterMs);
+
+  return {
+    overshootPx,
+    enterDurationMs,
+    exitDurationMs,
+    enterDelayMs,
+    exitDelayMs,
+    enterEasing: buildSpringInLinearEasing(overshootPx),
+    exitEasing: buildWindUpOutLinearEasing(),
+  };
+}
+
+export function getYearCollapseTiming(motions: readonly MonthPillMotion[]): {
+  collapseHeightDurMs: number;
+  collapseHeightDelayMs: number;
+} {
+  const collapseHeightDurMs = 380;
+  const maxExitEndMs = motions.reduce(
+    (max, motion) => Math.max(max, motion.exitDelayMs + motion.exitDurationMs),
+    0,
+  );
+  const collapseHeightDelayMs =
+    motions.length === 0 ? 0 : Math.max(90, Math.round(maxExitEndMs - 360));
+  return { collapseHeightDurMs, collapseHeightDelayMs };
 }
 
 export function groupPickerPeriodsByYear(periods: PeriodPickerItem[]): YearGroup[] {
@@ -112,6 +233,26 @@ export function BlogPeriodPicker({ periods }: PeriodPickerProps) {
     }
     return map;
   }, [periods, yearGroups]);
+
+  const yearMotionByYear = useMemo(() => {
+    const map = new Map<
+      number,
+      {
+        motions: MonthPillMotion[];
+        collapseTiming: { collapseHeightDurMs: number; collapseHeightDelayMs: number };
+      }
+    >();
+    for (const group of yearGroups) {
+      const motions = group.periods.map((period, index) =>
+        getMonthPillMotion(period, index, group.periods.length),
+      );
+      map.set(group.year, {
+        motions,
+        collapseTiming: getYearCollapseTiming(motions),
+      });
+    }
+    return map;
+  }, [yearGroups]);
 
   const visibleCount = Math.min(periods.length, VISIBLE_CAP);
   const windowing = !multiYear && periods.length > VISIBLE_CAP;
@@ -188,24 +329,41 @@ export function BlogPeriodPicker({ periods }: PeriodPickerProps) {
 
   if (periods.length === 0) return null;
 
-  const renderMonthPill = (period: PeriodPickerItem, nested = false) => {
+  const renderMonthPill = (
+    period: PeriodPickerItem,
+    nestedOptions?: { isExpanded: boolean; motion: MonthPillMotion },
+  ) => {
     const isActive = activeSlug === period.slug;
     const timing = breatheTimings.get(period.slug) ?? { dur: 5, delay: 0 };
     const coverFailed = coverErrors.has(period.slug);
     const effectiveCover = loadArtwork && !coverFailed && period.coverUrl ? period.coverUrl : null;
+    const nested = nestedOptions !== undefined;
+    const wrapperSx = nestedOptions
+      ? (() => {
+          const { isExpanded, motion } = nestedOptions;
+          const exitFadeDelayMs = motion.exitDelayMs + Math.round(motion.exitDurationMs * 0.55);
+          const exitFadeDurMs = Math.max(90, Math.round(motion.exitDurationMs * 0.45));
+          return {
+            transform: isExpanded ? 'translateX(0px)' : `translateX(-${OFFSCREEN_LEFT_PX}px)`,
+            opacity: isExpanded ? 1 : 0,
+            transition: isExpanded
+              ? `transform ${motion.enterDurationMs}ms ${motion.enterEasing} ${motion.enterDelayMs}ms, opacity 150ms ease-out ${motion.enterDelayMs}ms`
+              : `transform ${motion.exitDurationMs}ms ${motion.exitEasing} ${motion.exitDelayMs}ms, opacity ${exitFadeDurMs}ms ease-in ${exitFadeDelayMs}ms`,
+            willChange: 'transform, opacity',
+            '@media (prefers-reduced-motion: reduce)': {
+              transition: 'none',
+            },
+          };
+        })()
+      : windowing
+        ? {
+            animation: `${slideIn} 0.25s ease-out`,
+            '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
+          }
+        : undefined;
 
     return (
-      <Box
-        key={period.slug}
-        sx={
-          windowing || nested
-            ? {
-                animation: `${slideIn} 0.25s ease-out`,
-                '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
-              }
-            : undefined
-        }
-      >
+      <Box key={period.slug} data-month-pill={nested ? period.slug : undefined} sx={wrapperSx}>
         <Box
           component="button"
           type="button"
@@ -222,6 +380,7 @@ export function BlogPeriodPicker({ periods }: PeriodPickerProps) {
             borderRadius: 9999,
             width: 'auto',
             minWidth: nested ? 104 : 120,
+            maxWidth: nested ? 144 : undefined,
             height: 28,
             px: 1.5,
             cursor: 'pointer',
@@ -312,14 +471,17 @@ export function BlogPeriodPicker({ periods }: PeriodPickerProps) {
       ref={containerRef}
       sx={{
         position: 'fixed',
-        left: 16,
+        left: 0,
         top: '50%',
         display: { xs: 'none', xl: 'flex' },
         maxHeight: 'calc(100vh - 140px)',
         overflowY: 'auto',
+        overflowX: 'hidden',
         scrollbarWidth: 'none',
         '&::-webkit-scrollbar': { display: 'none' },
-        p: '4px',
+        pl: '20px',
+        pr: '24px',
+        py: '4px',
         zIndex: 1000,
       }}
     >
@@ -336,9 +498,16 @@ export function BlogPeriodPicker({ periods }: PeriodPickerProps) {
               activeSlug !== null && group.periods.some((period) => period.slug === activeSlug);
             const yearLabel = String(group.year).padStart(4, '0');
             const controlsId = `year-periods-${group.year}`;
+            const yearMotion = yearMotionByYear.get(group.year) ?? {
+              motions: group.periods.map((period, index) =>
+                getMonthPillMotion(period, index, group.periods.length),
+              ),
+              collapseTiming: { collapseHeightDurMs: 380, collapseHeightDelayMs: 90 },
+            };
+            const { motions, collapseTiming } = yearMotion;
 
             return (
-              <Stack key={yearKey} spacing={0.75} alignItems="flex-start">
+              <Stack key={yearKey} spacing={0} alignItems="flex-start">
                 <Box
                   component="button"
                   type="button"
@@ -361,17 +530,16 @@ export function BlogPeriodPicker({ periods }: PeriodPickerProps) {
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    gap: 0.5,
                     border: 0,
                     font: 'inherit',
                     WebkitAppearance: 'none',
                     MozAppearance: 'none',
-                    transition: 'box-shadow 0.2s ease, filter 0.2s ease',
+                    transition: 'box-shadow 380ms ease, filter 0.2s ease',
+                    boxShadow:
+                      !isExpanded && hasActiveChild
+                        ? '0 0 0 2px rgba(255,255,255,0.9)'
+                        : '0 0 0 2px rgba(255,255,255,0)',
                     ...(!effectiveCover && { bgcolor: '#6d28d9' }),
-                    ...(!isExpanded &&
-                      hasActiveChild && {
-                        boxShadow: '0 0 0 2px rgba(255,255,255,0.9)',
-                      }),
                     '&:hover': {
                       filter: 'brightness(1.15)',
                     },
@@ -382,6 +550,10 @@ export function BlogPeriodPicker({ periods }: PeriodPickerProps) {
                     animation: `${breathePulse} ${timing.dur}s ease-in-out ${timing.delay}s infinite`,
                     '@media (prefers-reduced-motion: reduce)': {
                       animation: 'none',
+                      transition: 'none',
+                      '&::after': {
+                        transition: 'none',
+                      },
                     },
                     ...(effectiveCover && {
                       '&::before': {
@@ -401,6 +573,7 @@ export function BlogPeriodPicker({ periods }: PeriodPickerProps) {
                       inset: 0,
                       bgcolor: isExpanded ? 'rgba(0,0,0,0.42)' : 'rgba(0,0,0,0.5)',
                       borderRadius: 9999,
+                      transition: 'background-color 380ms ease',
                       zIndex: 1,
                     },
                   }}
@@ -421,7 +594,6 @@ export function BlogPeriodPicker({ periods }: PeriodPickerProps) {
                       zIndex: 2,
                       display: 'inline-flex',
                       alignItems: 'center',
-                      gap: 0.5,
                       color: 'common.white',
                       animation: `${breathePulseInverse} ${timing.dur}s ease-in-out ${timing.delay}s infinite`,
                       '@media (prefers-reduced-motion: reduce)': {
@@ -429,7 +601,32 @@ export function BlogPeriodPicker({ periods }: PeriodPickerProps) {
                       },
                     }}
                   >
-                    {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                    <Box
+                      component="span"
+                      data-year-chevron={yearLabel}
+                      data-chevron-state={isExpanded ? 'hidden' : 'visible'}
+                      aria-hidden="true"
+                      sx={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'flex-start',
+                        overflow: 'hidden',
+                        flexShrink: 0,
+                        width: isExpanded ? '0px' : '18px',
+                        opacity: isExpanded ? 0 : 1,
+                        transform: isExpanded
+                          ? 'scale(0.25) translateX(-4px)'
+                          : 'scale(1) translateX(0px)',
+                        transformOrigin: 'left center',
+                        transition:
+                          'width 360ms cubic-bezier(0.22, 1, 0.36, 1), opacity 240ms ease, transform 340ms cubic-bezier(0.34, 1.35, 0.64, 1)',
+                        '@media (prefers-reduced-motion: reduce)': {
+                          transition: 'none',
+                        },
+                      }}
+                    >
+                      <ChevronRight size={14} />
+                    </Box>
                     <Typography
                       level="body-xs"
                       sx={{
@@ -443,11 +640,52 @@ export function BlogPeriodPicker({ periods }: PeriodPickerProps) {
                   </Box>
                 </Box>
 
-                {isExpanded && (
-                  <Stack id={controlsId} spacing={0.75} sx={{ pl: 1.5 }}>
-                    {group.periods.map((period) => renderMonthPill(period, true))}
-                  </Stack>
-                )}
+                <Box
+                  sx={{
+                    display: 'grid',
+                    gridTemplateRows: isExpanded ? '1fr' : '0fr',
+                    transition: isExpanded
+                      ? 'grid-template-rows 420ms cubic-bezier(0.22, 1, 0.36, 1) 0ms'
+                      : `grid-template-rows ${collapseTiming.collapseHeightDurMs}ms cubic-bezier(0.4, 0, 0.2, 1) ${collapseTiming.collapseHeightDelayMs}ms`,
+                    '@media (prefers-reduced-motion: reduce)': {
+                      transition: 'none',
+                    },
+                    ml: '-20px',
+                    mr: '-24px',
+                    pointerEvents: isExpanded ? 'auto' : 'none',
+                  }}
+                >
+                  <Box
+                    sx={{
+                      minHeight: 0,
+                      overflow: 'hidden',
+                      pl: '20px',
+                      pr: '24px',
+                    }}
+                  >
+                    <Box
+                      id={controlsId}
+                      aria-hidden={!isExpanded}
+                      inert={!isExpanded || undefined}
+                      sx={{
+                        position: 'relative',
+                        pt: 0.75,
+                        pb: '4px',
+                        pl: 1.5,
+                      }}
+                    >
+                      <Stack spacing={0.75}>
+                        {group.periods.map((period, index) =>
+                          renderMonthPill(period, {
+                            isExpanded,
+                            // biome-ignore lint/style/noNonNullAssertion: motions array matches group.periods 1:1
+                            motion: motions[index]!,
+                          }),
+                        )}
+                      </Stack>
+                    </Box>
+                  </Box>
+                </Box>
               </Stack>
             );
           })}

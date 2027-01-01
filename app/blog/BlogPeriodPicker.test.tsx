@@ -10,9 +10,22 @@ import { renderToStaticMarkup } from 'react-dom/server';
 
 import {
   BlogPeriodPicker,
+  buildSpringInLinearEasing,
+  buildWindUpOutLinearEasing,
+  getMonthPillMotion,
   getPeriodBreatheTiming,
+  getYearCollapseTiming,
   groupPickerPeriodsByYear,
 } from './BlogPeriodPicker';
+
+function parseLinearStops(easing: string): number[] {
+  expect(easing.startsWith('linear(')).toBe(true);
+  expect(easing.endsWith(')')).toBe(true);
+  return easing
+    .slice('linear('.length, -1)
+    .split(',')
+    .map((part) => Number(part.trim()));
+}
 
 describe('BlogPeriodPicker', () => {
   test('uses deterministic breathing timings for the same period slug', () => {
@@ -47,6 +60,58 @@ describe('BlogPeriodPicker', () => {
     expect(groups.map((g) => g.year)).toEqual([2027, 2026]);
     expect(groups[0]?.coverUrl).toBe('/jan-2027.png');
     expect(groups[1]?.periods.map((p) => p.title)).toEqual(['Dec', 'Nov']);
+  });
+
+  test('computes deterministic post-count-weighted spring motion with top-down unfold and bottom-up fold', () => {
+    const low = getMonthPillMotion(
+      { slug: '2026-05', year: 2026, title: 'May', coverUrl: null, postCount: 1 },
+      1,
+      5,
+    );
+    const lowRepeat = getMonthPillMotion(
+      { slug: '2026-05', year: 2026, title: 'May', coverUrl: null, postCount: 1 },
+      1,
+      5,
+    );
+    const high = getMonthPillMotion(
+      { slug: '2026-05', year: 2026, title: 'May', coverUrl: null, postCount: 12 },
+      1,
+      5,
+    );
+
+    expect(low).toEqual(lowRepeat);
+    expect(high.overshootPx).toBeGreaterThan(low.overshootPx);
+    expect(high.enterDurationMs).toBeGreaterThan(low.enterDurationMs);
+
+    const fiveItems = ['2026-08', '2026-07', '2026-06', '2026-05', '2026-04'].map((slug, index) =>
+      getMonthPillMotion({ slug, year: 2026, title: slug, coverUrl: null, postCount: 5 }, index, 5),
+    );
+    expect(fiveItems[0]?.enterDelayMs).toBe(0);
+    expect(fiveItems[4]?.exitDelayMs).toBe(0);
+    for (let i = 1; i < fiveItems.length; i++) {
+      expect(fiveItems[i]?.enterDelayMs).toBeGreaterThan(fiveItems[i - 1]?.enterDelayMs ?? 0);
+      expect(fiveItems[i - 1]?.exitDelayMs).toBeGreaterThan(fiveItems[i]?.exitDelayMs ?? 0);
+    }
+
+    const springEasing = buildSpringInLinearEasing(14);
+    expect(springEasing.startsWith('linear(0,')).toBe(true);
+    expect(springEasing.endsWith(', 1)')).toBe(true);
+    const springStops = parseLinearStops(springEasing);
+    const peakIndex = springStops.reduce(
+      (bestIdx, val, idx, arr) => (val > (arr[bestIdx] ?? 0) ? idx : bestIdx),
+      0,
+    );
+    expect(springStops[peakIndex]).toBeGreaterThan(1.05);
+    expect(springStops.slice(peakIndex + 1).some((val) => val < 1)).toBe(true);
+
+    const windUpEasing = buildWindUpOutLinearEasing(5);
+    expect(windUpEasing.startsWith('linear(0,')).toBe(true);
+    expect(windUpEasing.endsWith(', 1)')).toBe(true);
+    expect(parseLinearStops(windUpEasing).some((val) => val < 0)).toBe(true);
+
+    const collapseTiming = getYearCollapseTiming(fiveItems);
+    expect(collapseTiming.collapseHeightDurMs).toBe(380);
+    expect(collapseTiming.collapseHeightDelayMs).toBeGreaterThanOrEqual(90);
   });
 });
 
@@ -115,19 +180,53 @@ describe('BlogPeriodPicker multi-year accordion', () => {
 
     const toggle2027 = container.querySelector<HappyDOMButtonElement>('[data-year-toggle="2027"]');
     const toggle2026 = container.querySelector<HappyDOMButtonElement>('[data-year-toggle="2026"]');
+    const panel2027 = container.querySelector('#year-periods-2027');
+    const panel2026 = container.querySelector('#year-periods-2026');
+    const chevron2027 = container.querySelector('[data-year-chevron="2027"]');
+    const chevron2026 = container.querySelector('[data-year-chevron="2026"]');
+
+    expect(panel2027).not.toBeNull();
+    expect(panel2026).not.toBeNull();
+    expect(container.querySelector('[data-year-guide]')).toBeNull();
+
     expect(toggle2027?.getAttribute('aria-expanded')).toBe('true');
+    expect(panel2027?.getAttribute('aria-hidden')).toBe('false');
+    expect(panel2027?.hasAttribute('inert')).toBe(false);
+    expect(chevron2027?.getAttribute('data-chevron-state')).toBe('hidden');
+
     expect(toggle2026?.getAttribute('aria-expanded')).toBe('false');
-    expect(container.querySelector('#year-periods-2027')).not.toBeNull();
-    expect(container.querySelector('#year-periods-2026')).toBeNull();
+    expect(panel2026?.getAttribute('aria-hidden')).toBe('true');
+    expect(panel2026?.hasAttribute('inert')).toBe(true);
+    expect(chevron2026?.getAttribute('data-chevron-state')).toBe('visible');
 
     await act(async () => {
       toggle2026?.click();
     });
 
     expect(toggle2027?.getAttribute('aria-expanded')).toBe('false');
+    expect(panel2027?.getAttribute('aria-hidden')).toBe('true');
+    expect(panel2027?.hasAttribute('inert')).toBe(true);
+    expect(chevron2027?.getAttribute('data-chevron-state')).toBe('visible');
+
     expect(toggle2026?.getAttribute('aria-expanded')).toBe('true');
-    expect(container.querySelector('#year-periods-2027')).toBeNull();
-    expect(container.querySelector('#year-periods-2026')?.textContent).toContain('Dec');
-    expect(container.querySelector('#year-periods-2026')?.textContent).toContain('Nov');
+    expect(panel2026?.getAttribute('aria-hidden')).toBe('false');
+    expect(panel2026?.hasAttribute('inert')).toBe(false);
+    expect(chevron2026?.getAttribute('data-chevron-state')).toBe('hidden');
+    expect(panel2026?.textContent).toContain('Dec');
+    expect(panel2026?.textContent).toContain('Nov');
+
+    await act(async () => {
+      toggle2026?.click();
+    });
+
+    expect(toggle2027?.getAttribute('aria-expanded')).toBe('false');
+    expect(panel2027?.getAttribute('aria-hidden')).toBe('true');
+    expect(panel2027?.hasAttribute('inert')).toBe(true);
+    expect(chevron2027?.getAttribute('data-chevron-state')).toBe('visible');
+
+    expect(toggle2026?.getAttribute('aria-expanded')).toBe('false');
+    expect(panel2026?.getAttribute('aria-hidden')).toBe('true');
+    expect(panel2026?.hasAttribute('inert')).toBe(true);
+    expect(chevron2026?.getAttribute('data-chevron-state')).toBe('visible');
   });
 });
