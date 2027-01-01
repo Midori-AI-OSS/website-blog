@@ -128,6 +128,7 @@ export function BlogArchiveClient({ periods, placeholderImageUrl }: BlogArchiveC
         year: period.year,
         title: period.pickerLabel,
         coverUrl: primary ? withImageTier(primary, 'tiny') : null,
+        postCount: period.posts.length,
       };
     });
   }, [visiblePeriods]);
