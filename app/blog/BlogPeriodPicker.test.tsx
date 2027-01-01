@@ -187,8 +187,7 @@ describe('BlogPeriodPicker multi-year accordion', () => {
 
     expect(panel2027).not.toBeNull();
     expect(panel2026).not.toBeNull();
-    expect(container.querySelector('[data-year-guide="2027"]')).not.toBeNull();
-    expect(container.querySelector('[data-year-guide="2026"]')).not.toBeNull();
+    expect(container.querySelector('[data-year-guide]')).toBeNull();
 
     expect(toggle2027?.getAttribute('aria-expanded')).toBe('true');
     expect(panel2027?.getAttribute('aria-hidden')).toBe('false');

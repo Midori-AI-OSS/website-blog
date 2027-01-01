@@ -674,29 +674,6 @@ export function BlogPeriodPicker({ periods }: PeriodPickerProps) {
                         pl: 1.5,
                       }}
                     >
-                      <Box
-                        aria-hidden="true"
-                        data-year-guide={yearLabel}
-                        sx={{
-                          position: 'absolute',
-                          left: 5,
-                          top: 10,
-                          bottom: 8,
-                          width: '2px',
-                          borderRadius: 9999,
-                          background:
-                            'linear-gradient(180deg, rgba(196, 181, 253, 0.55) 0%, rgba(139, 92, 246, 0.32) 70%, rgba(139, 92, 246, 0.08) 100%)',
-                          transformOrigin: 'top center',
-                          transform: isExpanded ? 'scaleY(1)' : 'scaleY(0)',
-                          opacity: isExpanded ? 1 : 0,
-                          transition: isExpanded
-                            ? 'transform 420ms cubic-bezier(0.22, 1, 0.36, 1), opacity 280ms ease'
-                            : 'transform 360ms cubic-bezier(0.4, 0, 0.2, 1) 60ms, opacity 260ms ease 100ms',
-                          '@media (prefers-reduced-motion: reduce)': {
-                            transition: 'none',
-                          },
-                        }}
-                      />
                       <Stack spacing={0.75}>
                         {group.periods.map((period, index) =>
                           renderMonthPill(period, {
