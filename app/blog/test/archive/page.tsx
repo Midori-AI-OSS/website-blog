@@ -114,7 +114,7 @@ export default async function BlogArchiveTestPage() {
   return (
     <TestPageShell
       title="Blog archive browsing"
-      description="Every archive section is available immediately. On desktop, the left jump rail groups multiple years into an accordion: the newest year (2027) starts expanded while older years (2026 and 0005) collapse into clickable year pills. Artwork loads near the viewport with reserved space, progressive previews, and tiny blurred pill backgrounds."
+      description="Every archive section is available immediately. On desktop, the left jump rail groups multiple years into an animated accordion: the newest year (2027) starts settled open with a centered label and violet indent guide line, while older years (2026 and 0005) fold into clickable year pills with chevrons. Toggling years unfolds month pills top-to-bottom from the left edge of the screen with post-count-weighted spring bounce, shrinks the open year's chevron away so its label slides to center, and peels folding months bottom-to-top back off the left screen edge. Artwork loads near the viewport with reserved space, progressive previews, and tiny blurred pill backgrounds."
       indexHref="/blog/test"
       indexLabel="Blog"
     >
